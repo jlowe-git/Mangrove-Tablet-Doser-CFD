@@ -1,0 +1,110 @@
+name: Transport chlorine
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/chlorine.py']
+  workflow_run:
+    workflows: ['Run doser CFD']
+    branches: [main]
+    types: [completed]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  select:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.ids.outputs.matrix }}
+      size: ${{ steps.ids.outputs.size }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - uses: actions/checkout@v4
+        with:
+          ref: fields
+          path: archive
+          sparse-checkout: index.json
+          sparse-checkout-cone-mode: false
+      - id: ids
+        env:
+          EVENT: ${{ github.event_name }}
+          HYDRAULICS: ${{ github.event.workflow_run.id }}
+        run: python3 tools/scalar_plan.py >> "$GITHUB_OUTPUT"
+  transport:
+    needs: select
+    if: needs.select.outputs.size != '0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - uses: actions/checkout@v4
+        with:
+          ref: fields
+          path: archive
+      - name: Solve passive scalar
+        env:
+          CASES: ${{ matrix.cases }}
+          GH_TOKEN: ${{ github.token }}
+          MKL_NUM_THREADS: '3'
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '3'
+        run: |
+          python3 -m pip install -q pypardiso scipy
+          for id in $CASES; do
+            python3 tools/chlorine.py "archive/$id"
+            mkdir -p "out/$id"
+            cp "archive/$id/"{transport.npz,chlorine.bin.gz,case.json} "out/$id/"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scalar-${{ strategy.job-index }}
+          path: out/
+          retention-days: 2
+  archive:
+    needs: [select,transport]
+    if: ${{ !cancelled() && needs.select.outputs.size != '0' && needs.select.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: store-fields
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fields
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: scalar-*
+          merge-multiple: true
+          path: /tmp/concentrations
+      - run: |
+          python3 - <<'PY'
+          import json,shutil,pathlib
+          P=pathlib.Path
+          updated=0
+          for item in P('/tmp/concentrations').glob('*/case.json'):
+              dest=P(item.parent.name)
+              old=json.loads((dest/'case.json').read_text())
+              new=json.loads(item.read_text())
+              if (old['run'],old['geometry'])!=(new['run'],new['geometry']): continue
+              shutil.copytree(item.parent,dest,dirs_exist_ok=True)
+              updated+=1
+          assert updated
+          cases=[dict(json.loads(p.read_text()),id=p.parent.name) for p in sorted(P('.').glob('*/case.json'))]
+          P('index.json').write_text(json.dumps(cases,indent=2))
+          print('Updated',updated,'of',len(cases))
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .
+          git commit -m "Save conservative chlorine fields from $GITHUB_RUN_ID"
+          git push origin fields
+          git rev-parse HEAD HEAD^{tree}
