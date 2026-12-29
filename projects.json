@@ -13,7 +13,14 @@
       4.0305,
       3.921,
       3.8116
-    ]
+    ],
+    "tablet": {
+      "bottom": -0.01265,
+      "height": 0.024,
+      "diameter": 0.0762
+    },
+    "outletZ": 0,
+    "inletZ": 0
   },
   {
     "id": "z",
@@ -29,7 +36,14 @@
       3.9956,
       3.8862,
       3.7768
-    ]
+    ],
+    "tablet": {
+      "bottom": -0.158,
+      "height": 0.024,
+      "diameter": 0.0762
+    },
+    "outletZ": 0,
+    "inletZ": -0.257
   },
   {
     "id": "tapered",
@@ -45,6 +59,13 @@
       4.1531,
       4.0436,
       3.9342
-    ]
+    ],
+    "tablet": {
+      "bottom": -0.01265,
+      "height": 0.024,
+      "diameter": 0.0762
+    },
+    "outletZ": 0,
+    "inletZ": 0
   }
 ]

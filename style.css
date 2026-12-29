@@ -88,3 +88,19 @@ form label,form details{margin-top:12px}
 .split select{padding-inline:5px;font-size:13px}
 @media(max-width:1080px){.split .selects{grid-template-columns:1fr 1fr}.metric{padding:12px}.tools{justify-content:flex-start}.split .legend{width:55%}.link{display:none}.layout form{width:290px}.output .stats{display:block}.output .metric+.metric{border-left:none;border-top:1px solid var(--line)}}
 @media(max-width:780px){.top{height:auto;gap:4px;padding-top:13px}nav{height:44px;width:100%;gap:22px}nav a{font-size:13px}.title{margin:18px 0}.title .line{gap:6px}.layout,.viewers{flex-direction:column}.layout form,.output,.model{width:100%}.pad{padding:14px}.wrap{width:94%}.selects,.split .selects{grid-template-columns:1.3fr 1fr;padding:10px;gap:8px}select{padding:7px;font-size:13px}.group button{padding:6px 9px;font-size:12px}.tools{padding:10px;gap:7px}.legend,.split .legend{left:6px;bottom:5px;width:60%;font-size:10px}.stamp{left:12px;top:8px;font-size:11px}.stage{height:390px}.metric{padding:8px}.metric b{font-size:17px}.metric small{font-size:11px}.help,.diagnostic{font-size:12px;padding:10px}.metric span{font-size:11px}.chart svg{font-size:14px}.graphkey{font-size:11px}}
+
+[hidden]{display:none!important}
+.twocol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:0 12px}
+.twocol input{padding-inline:8px}
+label input:disabled{color:#70858e;background:#f1f5f6}
+.split .model{flex:1 1 0;width:50%}
+.split .legend{width:47%;bottom:3px;left:5px}
+.legend .ticks{flex-wrap:nowrap}
+.split .legend .ticks span:nth-child(even){display:none}
+.stage{height:clamp(460px,55vh,760px)}
+.tools .group button{padding:7px 10px}
+button:disabled{opacity:.45;cursor:default}
+.review{color:#93571a}
+.status{font-size:11px;font-weight:500}
+@media(max-width:1200px){.split .selects{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+@media(max-width:780px){.split .model{width:100%}.stage{height:410px}.tools .group button{padding:7px}.split .legend,.legend{width:50%;font-size:10px;bottom:1px}.legend .ticks span:nth-child(even){display:none}.tools .group{gap:2px}.tools .group button{border-radius:5px}}

@@ -9,7 +9,7 @@ const palette=Array.from({length:256},(_,i)=>{
 const cache=new Map()
 async function readField(c){
   if(cache.has(c.id))return cache.get(c.id)
-  const res=await asset(c.id+'/water.bin.gz')
+  const res=await asset(c.id+'/water.bin.gz?run='+c.run)
   const data=await res.arrayBuffer()
   const buffer=new Uint8Array(data)[0]===31 && data.byteLength!==22*c.cells ?
     await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():data
@@ -23,12 +23,17 @@ async function readField(c){
   const table=new Int32Array(sx*(nx+2))
   const key=(x,y,z)=>(x+1)*sx+(y+1)*sy+z+1
   const pos=i=>[ijk[i*3],ijk[i*3+1],ijk[i*3+2]]
-  let min=0
+  const alt=new Float32Array(n)
+  let min=0,hmin=0,hmax=0
+  const meta=project(c.project)
   for(let i=0;i<n;i++){
     table[key(...pos(i))]=i+1
     const j=n+3*i
     speed[i]=Math.hypot(f[j],f[j+1],f[j+2])
     if(f[i]<f[min])min=i
+    alt[i]=f[i]+998.2*9.80665*(meta.outletZ-c.origin[2]-ijk[3*i+2]*c.step[2])
+    if(alt[i]<alt[hmin])hmin=i
+    if(alt[i]>alt[hmax])hmax=i
   }
   const surface=[],half=[],plane=[],seeds=[]
   const mid=Math.floor(ny/2)
@@ -38,7 +43,7 @@ async function readField(c){
     if(wall)surface.push(i)
     if(y===mid)plane.push(i)
     if((wall&&y>mid)||y===mid)half.push(i)
-    if((x===0||i%1751===0)&&speed[i]>c.vmax*.008)seeds.push(i)
+    if(((x===0&&i%3===0)||i%2603===0)&&speed[i]>c.vmax*.008)seeds.push(i)
   }
   // Geometry follows U. Tracer animation uses normalized distance, not elapsed time.
   const paths=[]
@@ -52,7 +57,7 @@ async function readField(c){
     }
     if(line.length>10)paths.push(line)
   }
-  const result={dims,pos,min,surface,half,plane,paths,f,speed}
+  const result={alt,hmin,hmax,dims,pos,min,surface,half,plane,paths,f,speed}
   if(cache.size>=3)cache.delete(cache.keys().next().value)
   cache.set(c.id,result)
   return result
@@ -80,33 +85,63 @@ function attach(canvas,c,g,view,repaint){
     pick=g[mode].map(i=>[...map(pos(i)),i]).sort((a,b)=>b[2]-a[2])
     const d=Math.max(1.1,side*1.32)
     for(const [x,y,,i] of pick){
-      const v=field==='p'?f[i]:speed[i]
+      const v=field==='p'?f[i]:field==='head'?g.alt[i]:speed[i]
       b.fillStyle=palette[Math.round(255*Math.min(1,Math.max(0,(v-lo)/Math.max(1e-12,hi-lo))))]
       b.fillRect(x-d/2,y-d/2,d,d)
     }
-    tracks=g.paths.map(l=>l.map(map))
-    if(view.mark&&field==='p'){
-      const [x,y]=map(pos(min))
-      const dx=x>w/2?-1:1,dy=y>h/2?-1:1
+    tracks=g.paths.map(l=>l.map(r=>mode==='plane'&&Math.abs(r[1]-Math.floor(dims[1]/2))>1.5?null:mode==='half'&&r[1]<Math.floor(dims[1]/2)?null:map(r)))
+    // Show the measured tablet cross-section at y=0. Clip the white paths to water.
+    const tablet=project(c.project).tablet
+    if(tablet&&mode!=='surface'&&(mode==='plane'||cx>0)){
+      for(let i=0;i<c.count;i++){
+        const z=tablet.bottom+tablet.height*i
+        b.beginPath()
+        for(const [x,t] of [[-1,0],[1,0],[1,1],[-1,1]]){
+          const pt=map([x*tablet.diameter/2,0,z+t*tablet.height].map((v,j)=>(v-c.origin[j])/c.step[j]))
+          b.lineTo(pt[0],pt[1])
+        }
+        b.closePath();b.fillStyle='#263949';b.fill();b.strokeStyle='#c7d3df';b.lineWidth=1;b.stroke()
+      }
+    }
+    if(view.mark&&field!=='u'){
+      const [x,y]=map(pos(field==='head'?g.hmin:min))
+      const dx=x+155<w?1:-1,dy=y>h/2?-1:1
       b.beginPath();b.arc(x,y,6,0,Math.PI*2)
       b.lineWidth=1.6;b.strokeStyle='#fff';b.stroke()
       b.beginPath();b.moveTo(x,y);b.lineTo(x+dx*28,y+dy*36);b.lineTo(x+dx*56,y+dy*36);b.stroke()
       b.fillStyle='#fff';b.font='bold 12px system-ui';b.textAlign=dx<0?'right':'left'
-      b.fillText('MIN  '+fmt(c.low)+' Pa',x+dx*32,y+dy*36-6)
+      const label='MIN  '+fmt(field==='head'?g.alt[g.hmin]:c.low)+' Pa'
+      const len=b.measureText(label).width
+      b.fillStyle='#081a2fe8';b.fillRect(x+dx*32-(dx<0?len:0)-4,y+dy*36-22,len+8,20)
+      b.fillStyle='white';b.fillText(label,x+dx*32,y+dy*36-7)
     }
     draw(performance.now())
   }
   function draw(t){
     ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(base,0,0)
     if(!view.traces)return
+    ctx.save()
     ctx.scale(r,r);ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=1.35;ctx.lineCap='round';ctx.beginPath()
     tracks.forEach((l,i)=>{
       for(let j=Math.floor((t*.044+i*17)%44);j<l.length;j+=44){
+        if(!l[j])continue
         ctx.moveTo(...l[j].slice(0,2))
-        for(let k=j+1;k<Math.min(j+6,l.length);k++)ctx.lineTo(l[k][0],l[k][1])
+        for(let k=j+1;k<Math.min(j+5,l.length)&&l[k];k++)ctx.lineTo(l[k][0],l[k][1])
       }
     })
     ctx.stroke()
+    ctx.restore()
+    if(view.mode!=='surface'&&project(c.project).tablet){
+      // Redraw the solid section over any paths projected from behind.
+      const t=project(c.project).tablet
+      if(view.mode==='half'&&Math.cos(view.az)<=0)return
+      ctx.beginPath()
+      for(const [x,z] of [[-1,0],[1,0],[1,1],[-1,1]]){
+        const q=map([x*t.diameter/2,0,t.bottom+z*t.height*c.count].map((v,j)=>(v-c.origin[j])/c.step[j]))
+        ctx.lineTo(r*q[0],r*q[1])
+      }
+      ctx.closePath();ctx.save();ctx.clip();ctx.drawImage(base,0,0);ctx.restore()
+    }
   }
   function animate(t){
     if(view.traces&&t-last>36&&!document.hidden){draw(t);last=t}
@@ -119,7 +154,7 @@ function attach(canvas,c,g,view,repaint){
       if(Math.abs(x-a[0])>limit||Math.abs(y-a[1])>limit)continue
       tip.style.left=Math.max(5,Math.min(w-204,x+14))+'px'
       tip.style.top=Math.max(8,y-70)+'px'
-      tip.textContent=fmt(g.f[i])+' Pa  ·  '+fmt(g.speed[i])+' m/s\n'+g.pos(i).map((v,k)=>((c.origin[k]+v*c.step[k])*1000).toFixed(1)).join(', ')+' mm'
+      tip.textContent=fmt(view.field==='head'?g.alt[i]:g.f[i])+' Pa  ·  '+fmt(g.speed[i])+' m/s\n'+g.pos(i).map((v,k)=>((c.origin[k]+v*c.step[k])*1000).toFixed(1)).join(', ')+' mm'
       tip.hidden=false;return
     }
     tip.hidden=true
