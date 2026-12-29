@@ -4,6 +4,11 @@ on:
     branches: [pipe-study]
     paths: [study.json]
   workflow_dispatch:
+    inputs:
+      full:
+        description: Use all connected cases from loop-matrix.json instead of study.json
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -19,7 +24,9 @@ jobs:
             tools
       - id: matrix
         run: |
-          echo "jobs=$(jq -c . study.json)" >> "$GITHUB_OUTPUT"
+          request=study.json
+          if [[ "${{ inputs.full }}" == "true" ]]; then request=loop-matrix.json; fi
+          echo "jobs=$(jq -c . "$request")" >> "$GITHUB_OUTPUT"
           pip install cadquery
           python tools/stacks.py
       - uses: actions/upload-artifact@v4
@@ -47,8 +54,9 @@ jobs:
         with:
           name: domains
       - name: OpenFOAM
+        timeout-minutes: 7
         run: |
-          bash tools/install.sh
+          timeout 180 bash tools/install.sh || bash tools/install.sh
           pip install numpy scipy pyamg
       - name: Hydraulics and transport
         env:
@@ -85,9 +93,6 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: domains
       - uses: actions/download-artifact@v4
         with:
           pattern: data-*
