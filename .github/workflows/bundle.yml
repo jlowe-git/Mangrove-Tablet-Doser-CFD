@@ -25,7 +25,7 @@ jobs:
           git restore --source="origin/data-$(jq -r .cad bundle.json)" --worktree cad projects.json
           test -f cad/line-z.zip
           for id in $(jq -r '.chambers[]' bundle.json); do
-            git diff --name-only HEAD origin/data-$id -- results/ | grep '^results/' | xargs -r git restore --source="origin/data-$id" --worktree --
+            git archive origin/data-$id results | tar -xf -
           done
           for id in $(jq -r '.loops[]' bundle.json); do
             mkdir /tmp/run$id

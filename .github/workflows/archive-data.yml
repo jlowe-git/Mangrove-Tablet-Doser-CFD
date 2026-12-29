@@ -1,0 +1,51 @@
+name: Recover solver artifacts
+on:
+  push:
+    branches: [pipe-study]
+    paths: [archive.json]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - id: request
+        run: |
+          id=$(jq -r .run archive.json)
+          [[ $id =~ ^[0-9]+$ ]]
+          echo "run=$id" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.request.outputs.run }}
+          pattern: data-*
+          merge-multiple: true
+          path: /tmp/solved
+      - name: Commit only solved data
+        env:
+          RUN: ${{ steps.request.outputs.run }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --orphan "data-$RUN"
+          python - <<'PY'
+          from pathlib import Path
+          import os,shutil,json
+          n=0
+          for f in Path('/tmp/solved').glob('*/*/case.json'):
+              dest=f.relative_to('/tmp/solved').parent
+              assert dest.parts[0] in ('results','pipe')
+              assert str(json.loads(f.read_text())['run'])==os.environ['RUN']
+              shutil.copytree(f.parent,dest)
+              n+=1
+          print(n,'cases')
+          assert n
+          PY
+          git add --sparse -f .
+          git commit -m "Archive CFD and transport outputs from $RUN"
+          git push origin "HEAD:refs/heads/data-$RUN"
+          git ls-tree HEAD

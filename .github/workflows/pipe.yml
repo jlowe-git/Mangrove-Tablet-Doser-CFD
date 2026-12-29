@@ -92,11 +92,13 @@ jobs:
         with:
           pattern: data-*
           merge-multiple: true
+          path: /tmp/solved
       - run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f cad projects.json results
-          if test -d pipe; then git add -f pipe; fi
+          git switch --orphan data-$GITHUB_RUN_ID
+          cp -R /tmp/solved/. .
+          git add -f .
           git commit -m "Save OpenFOAM fields and CAD from $GITHUB_RUN_ID"
           git push origin HEAD:refs/heads/data-$GITHUB_RUN_ID
           git rev-parse HEAD 'HEAD^{tree}'
