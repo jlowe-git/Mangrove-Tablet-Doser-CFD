@@ -7,7 +7,7 @@ const options=(a,v)=>a.map(([k,l])=>'<option value="'+k+'" '+(String(k)===String
 const metric=(label,value,unit='')=>'<div class="metric"><small>'+label+'</small><b>'+value+'</b> <span>'+unit+'</span></div>'
 const stats=items=>'<div class="stats">'+items.join('')+'</div>'
 const view={az:.32,el:.18,zoom:1,panX:0,panY:0,pan:false,field:'p',mode:'half',traces:!matchMedia('(prefers-reduced-motion: reduce)').matches,mark:true}
-let projects=[],cases=[],selected,second,renderers=[],generation=0,page='',base=raw
+let projects=[],cases=[],selected,second,renderers=[],generation=0,page=''
 const project=id=>projects.find(p=>p.id===id)
 const available=id=>cases.filter(c=>c.project===id)
 function pick(id,q,n,h){
@@ -15,8 +15,10 @@ function pick(id,q,n,h){
   function cost(c){return (c.count===n?0:100)+(h===c.pitch?0:10)+Math.abs(c.flow-q)}
 }
 async function asset(path){
-  for(const url of unique([base,raw,'results/'])){
-    try{const r=await fetch(url+path,{cache:'no-cache'});if(r.ok){base=url;return r}}catch{}
+  const info=cases.find(c=>c.id===path.split('/')[0])
+  const sources=info?.bundled?['results/',raw]:[raw]
+  for(const url of sources){
+    try{const r=await fetch(url+path);if(r.ok)return r}catch{}
   }
   throw Error('Could not load '+path)
 }
@@ -78,7 +80,9 @@ function flow(){
   }
   const fieldData=group.map(c=>readField(c))
   if(view.field!=='head')updateRange()
-  else Promise.all(fieldData).then(data=>{
+  else Promise.allSettled(fieldData).then(result=>{
+    const data=result.filter(r=>r.status==='fulfilled').map(r=>r.value)
+    if(!data.length)return
     if(gen!==generation)return
     view.lo=Math.min(...data.map(g=>g.alt[g.hmin]))
     view.hi=Math.max(...data.map(g=>g.alt[g.hmax]))
@@ -112,9 +116,39 @@ function flow(){
   $('minus').onclick=()=>{view.zoom=Math.max(.4,view.zoom/1.3);redraw()}
   for(const k of ['reset','front'])$(k).onclick=()=>{Object.assign(view,{zoom:1,panX:0,panY:0,az:k==='front'?0:.32,el:k==='front'?0:.18});redraw()}
 }
+
+function sweep(key){
+  const groups=unique(cases.map(c=>c.count+'/'+c.pitch))
+  const get=k=>cases.filter(c=>c.count+'/'+c.pitch===k)
+  groups.sort((a,b)=>get(b).length-get(a).length)
+  const runs=get(groups[0]),palette=['#09806d','#4276ce','#bd7021','#9748ae','#546470']
+  const qs=unique(runs.map(c=>c.flow)).sort((a,b)=>a-b)
+  if(qs.length<2)return ''
+  const v=c=>c[key]*(key==='drift'?100:1)
+  const lo=Math.min(0,...runs.map(v)),hi=Math.max(0,...runs.map(v))
+  const x=c=>85+705*(c.flow-qs[0])/(qs.at(-1)-qs[0])
+  const y=c=>22+155*(hi-v(c))/(hi-lo||1)
+  let svg='<svg viewBox="0 0 855 227" aria-label="Comparison against bypass flow">'
+  for(const t of [0,.25,.5,.75,1]){
+    const h=22+155*t
+    svg+='<path d="M85 '+h+'h705" stroke="#dce7e9"/><text x="75" y="'+(h+4)+'" text-anchor="end">'+fmt(hi-t*(hi-lo))+'</text>'
+  }
+  for(const q of qs)svg+='<text x="'+x({flow:q})+'" y="204" text-anchor="middle">'+q+' L/min</text>'
+  let legend=''
+  projects.forEach((p,i)=>{
+    const a=runs.filter(c=>c.project===p.id).sort((a,b)=>a.flow-b.flow)
+    if(!a.length)return
+    const color=palette[i%palette.length]
+    legend+='<b style="color:'+color+'">● '+p.name+'</b> '
+    svg+='<polyline fill="none" stroke="'+color+'" stroke-width="2.4" points="'+a.map(c=>x(c)+','+y(c)).join(' ')+'"/>'
+    for(const c of a)svg+='<a href="#3d/'+c.id+'"><circle fill="'+color+'" cx="'+x(c)+'" cy="'+y(c)+'" r="5" stroke="white" stroke-width="1.5"><title>'+p.name+' · '+c.flow+' L/min · '+fmt(v(c),5)+'</title></circle></a>'
+  })
+  return '<div class="sweep"><div><h2>'+$('quantity').selectedOptions[0].textContent+'</h2><p>'+runs[0].count+' tablets · '+runs[0].pitch+' mm grid</p>'+legend+'<p>Dots are solved cases. Lines guide the eye.</p></div>'+svg+'</svg></div>'
+}
+
 function compare(){
   const rates=unique(cases.map(c=>c.flow)).sort((a,b)=>a-b)
-  let html='<section class="panel pad"><div class="line"><h2>Project × bypass flow</h2><select id="quantity" aria-label="Comparison metric">'+options([['low','Minimum pressure · Pa'],['dp','Pressure drop · Pa'],['vmax','Peak speed · m/s'],['drift','Change in pressure drop · %']],'low')+'</select></div><p>Open a result to inspect the full 3D field. Use Split view to link two runs.</p><div class="scroll"><table><thead><tr><th>Project</th><th>Tablets</th><th>Mesh</th>'+rates.map(q=>'<th>'+q+' L/min</th>').join('')+'<th>Files</th></tr></thead><tbody>'
+  let html='<section class="panel pad"><div class="line"><h2>Project × bypass flow</h2><select id="quantity" aria-label="Comparison metric">'+options([['low','Minimum pressure · Pa'],['dp','Pressure drop · Pa'],['vmax','Peak speed · m/s'],['drift','Change in pressure drop · %']],'low')+'</select></div><p>Open a result to inspect the full 3D field. Use Split view to link two runs.</p><div id="sweep"></div><div class="scroll"><table><thead><tr><th>Project</th><th>Tablets</th><th>Mesh</th>'+rates.map(q=>'<th>'+q+' L/min</th>').join('')+'<th>Files</th></tr></thead><tbody>'
   for(const p of projects){
     for(const pair of unique(available(p.id).map(c=>c.count+'/'+c.pitch)).sort()){
       const [n,h]=pair.split('/').map(Number)
@@ -126,6 +160,7 @@ function compare(){
   }
   $('content').innerHTML=html+'</tbody></table></div><p>Minimum pressure is a local cell value. Pressure drop uses the inlet plane mean relative to the outlet. Values exclude hydrostatic head.</p><a href="'+repo+'/tree/fields">All saved fields and solver logs ↗</a></section>'
   $('quantity').onchange=()=>{const key=$('quantity').value
+    $('sweep').innerHTML=sweep(key)
     document.querySelectorAll('.cell').forEach(e=>{const c=cases.find(x=>x.id===e.dataset.id);e.textContent=fmt(c[key]*(key==='drift'?100:1),4)+' ↗'
       if(Math.max(...Object.values(c.residuals))>1e-4||c.drift>.01)e.insertAdjacentHTML('beforeend','<small class="review status">Review convergence</small>')})
   }
@@ -134,7 +169,19 @@ function compare(){
 
 async function start(){
   projects=await (await fetch('projects.json?v=2')).json()
-  try {cases=await (await asset('index.json?v='+Math.floor(Date.now()/60000))).json()}catch{}
+  const runs=new Map()
+  await Promise.all(['results/',raw].map(async base=>{
+    try{
+      const r=await fetch(base+'index.json?v='+Math.floor(Date.now()/60000),{cache:'no-cache',signal:AbortSignal.timeout(6500)})
+      if(!r.ok)return
+      for(const c of await r.json()){
+        if(!project(c.project))continue
+        const old=runs.get(c.id),bundled=base==='results/'
+        if(!old||Number(old.run)<Number(c.run)||(c.run===old.run&&bundled))runs.set(c.id,{...c,bundled})
+      }
+    }catch{}
+  }))
+  cases=[...runs.values()].sort((a,b)=>a.id.localeCompare(b.id))
   $('share').onclick=async()=>{
     try{await navigator.clipboard.writeText(location.href);$('share').textContent='Link copied';setTimeout(()=>$('share').textContent='Copy view link',1400)}
     catch{prompt('View link',location.href)}

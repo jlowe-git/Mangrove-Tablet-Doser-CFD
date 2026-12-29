@@ -1,0 +1,25 @@
+name: Check viewer and saved fields
+on:
+  push:
+    branches: [main]
+    paths: ['*.js', 'tests/**', 'tools/read_field.py', 'tools/check_fields.py', '.github/workflows/test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test dose scenarios
+        run: |
+          for js in *.js; do node --check "$js"; done
+          node tests/balance.js
+      - uses: actions/checkout@v4
+        with:
+          ref: fields
+          path: results
+      - name: Decode and verify cell fields
+        run: |
+          python3 -m pip install numpy
+          python3 tools/check_fields.py results

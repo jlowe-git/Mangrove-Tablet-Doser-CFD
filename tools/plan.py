@@ -9,7 +9,9 @@ def parse(k):
 rates=parse('rates')
 counts=parse('tablets')
 pitch=float(data['pitch'])
-assert rates and counts and all(.05<=x<=1.66 for x in rates)
-assert all(i in [1,2,3] for i in counts) and 1.5<=pitch<=3
+assert isinstance(rates,list) and isinstance(counts,list) and rates and counts
+assert all(type(x) in (int,float) and .05<=x<=1.66 for x in rates)
+assert len(set(rates))==len(rates) and len(set(counts))==len(counts)
+assert all(type(i) is int and i in [1,2,3] for i in counts) and 1.5<=pitch<=3
 assert len(ids)*len(counts)*len(rates)<=30
 print('matrix='+json.dumps(dict(project=ids,flow=rates,count=counts,pitch=[pitch])))

@@ -1,0 +1,15 @@
+"""Regression checks for archived cell data and flow summaries."""
+from read_field import read
+from pathlib import Path
+import json,sys
+root=Path(sys.argv[1])
+cases=json.loads((root/'index.json').read_text())
+assert cases and len({c['id'] for c in cases})==len(cases)
+for c in cases:
+    directory=root/c['id']
+    assert json.loads((directory/'case.json').read_text())=={k:v for k,v in c.items() if k!='id'}
+    assert abs(c['qo']/c['qi']-1)<.01
+    assert abs(c['qi']/c['flow']-1)<.01
+    assert abs(c['volume']/c['reference']-1)<.05
+    read(directory)
+    print(c['id'],c['cells'])
