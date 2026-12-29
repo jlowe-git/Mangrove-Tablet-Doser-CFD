@@ -41,7 +41,9 @@ def raster(tri,h):
     print('Connected volumes in cells',sorted(counts, reverse=True)[:8])
     return cc==1+counts.argmax(),lo,d
 
-def mesh(w,lo,d):
+def mesh(w,lo,d,meta):
+    same=meta.get('sameSide',False)
+    if same: split=meta['splitZ']
     xyz=np.argwhere(w).astype(np.int32)
     cells=np.full(w.shape,-1,np.int32)
     cells[w]=np.arange(len(xyz))
@@ -62,7 +64,13 @@ def mesh(w,lo,d):
                 owner=np.flatnonzero(sel).astype(np.int32)
                 return np.column_stack([owner,nb[owner],start[owner,None]+off])
             if sign==1: inner.append(rows(nb>=0))
-            if a==0: patches['feed' if sign<0 else 'exitPort'].append(rows(end))
+            if a==0:
+                if same and sign<0:
+                    upper=(lo[2]+(xyz[:,2]+.5)*d[2])>split
+                    patches['feed'].append(rows(end&upper))
+                    patches['exitPort'].append(rows(end&~upper))
+                elif same: end[:]=False
+                else: patches['feed' if sign<0 else 'exitPort'].append(rows(end))
             patches['walls'].append(rows((nb<0)&(~end if a==0 else True)))
     f=np.vstack(inner)
     f=f[np.lexsort((f[:,1],f[:,0]))]
@@ -101,9 +109,33 @@ if __name__=='__main__':
     volume=float(water.sum()*np.prod(d)*1000)
     print('Grid',water.shape,water.sum(),'volume L',volume,'CAD L',ref['stl_L'])
     assert abs(volume/ref['stl_L']-1)<.05
-    area=mesh(water,lo,d)
+    meta=next(x for x in json.loads(Path('../../projects.json').read_text()) if x['id']==project)
+    area=mesh(water,lo,d,meta)
     print('Inlet area mm2',area*1e6)
     assert abs(area*1e6/ref['patch_mm2']['feed']-1)<.12
     path=Path('0/U')
     path.write_text(path.read_text().replace('FLOW',str(q)).replace('SPEED',str(q/area)))
-    Path('meta.json').write_text(json.dumps(dict(project=project,count=int(count),flow=float(flow),pitch=float(pitch),volume=volume,reference=ref['stl_L'],area=ref['patch_mm2']['tablet'],re=q*4/(np.pi*(4e-6*ref['patch_mm2']['feed']/np.pi)**.5*1e-6),geometry=hashlib.sha256(stl).hexdigest())))
+    diameter=(4e-6*ref['patch_mm2']['feed']/np.pi)**.5
+    re_in=q*4/(np.pi*diameter*1e-6)
+    model='laminar'
+    if re_in>=2300:
+        model='kOmegaSST'
+        fn=Path('constant/momentumTransport')
+        fn.write_text(fn.read_text().split('simulationType')[0]+'simulationType RAS;\nRAS { model kOmegaSST; turbulence on; viscosityModel Newtonian; }\n')
+        k=1.5*(.05*q/area)**2
+        omega=k**.5/(.09**.25*.07*diameter)
+        for name,dim,value,wall in [('k','0 2 -2',k,'kqRWallFunction'),('omega','0 0 -1',omega,'omegaWallFunction'),('nut','0 2 -1',0,'nutkWallFunction')]:
+            feed='calculated' if name=='nut' else 'fixedValue'
+            out='calculated' if name=='nut' else 'zeroGradient'
+            Path('0/'+name).write_text(f"""FoamFile
+{{ version 2.0; format ascii; class volScalarField; object {name}; }}
+dimensions [{dim} 0 0 0 0];
+internalField uniform {value};
+boundaryField
+{{
+    feed {{ type {feed}; value uniform {value}; }}
+    exitPort {{ type {out}; value uniform {value}; }}
+    walls {{ type {wall}; value uniform {value}; }}
+}}
+""")
+    Path('meta.json').write_text(json.dumps(dict(model=model,project=project,count=int(count),flow=float(flow),pitch=float(pitch),volume=volume,reference=ref['stl_L'],area=ref['patch_mm2']['tablet'],re=q*4/(np.pi*(4e-6*ref['patch_mm2']['feed']/np.pi)**.5*1e-6),geometry=hashlib.sha256(stl).hexdigest())))

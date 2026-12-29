@@ -1,1 +1,54 @@
-{"project":"all","tablets":[3],"rates":[1],"pitch":2.0}
+{
+  "groups": [
+    {
+      "project": "martin",
+      "rates": [
+        1.665581,
+        3.141892,
+        4.391078,
+        6.927304,
+        8.517177
+      ],
+      "tablets": [
+        1
+      ],
+      "pitch": 2.4
+    },
+    {
+      "project": "lower",
+      "rates": [
+        0.5,
+        1,
+        1.66
+      ],
+      "tablets": [
+        3
+      ],
+      "pitch": 2.4
+    },
+    {
+      "project": "sharp,z,tapered,lower",
+      "rates": [
+        3.141892,
+        4.391078,
+        6.927304,
+        8.517177
+      ],
+      "tablets": [
+        3
+      ],
+      "pitch": 2.4
+    },
+    {
+      "project": "lower",
+      "rates": [
+        1
+      ],
+      "tablets": [
+        1,
+        2
+      ],
+      "pitch": 2.4
+    }
+  ]
+}

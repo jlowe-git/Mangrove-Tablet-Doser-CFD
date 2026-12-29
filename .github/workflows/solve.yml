@@ -8,7 +8,7 @@ on:
         required: true
       rates:
         description: Bypass flows in L/min, JSON array
-        default: '[0.5,1,1.66]'
+        default: '[1,4.391078]'
         required: true
       tablets:
         description: Tablet counts, JSON array
@@ -40,9 +40,15 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
+      max-parallel: 16
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            cad
+            tools
+            case
       - name: Install Foundation OpenFOAM
         run: |
           bash tools/install.sh > /tmp/setup.log 2>&1 || { tail -40 /tmp/setup.log; exit 1; }

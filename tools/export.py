@@ -42,11 +42,14 @@ info.update(cells=n,step=grid['step'].tolist(),origin=grid['origin'].tolist(),
             lowAt=(1000*(grid['origin']+grid['step']*ijk[p.argmin()])).tolist(),
             qi=qi,qo=qo,iteration=int(last.name),residuals={k:residual(k) for k in ('p','Ux','Uy','Uz')},
             run=run,commit=os.environ.get('GITHUB_SHA','local'))
+if info.get('model')=='kOmegaSST':info['residuals'].update({k:residual(k) for k in ('k','omega')})
 out=Path('../../out')/Path.cwd().name
 out.mkdir(exist_ok=True,parents=True)
 assert ijk.max()<65536
 with gzip.open(out/'water.bin.gz','wb',compresslevel=5) as f:
     for a in [ijk.astype('<u2'),p.astype('<f4'),u.astype('<f4')]: f.write(a.tobytes())
+# Reusable transport inputs, in the same cell order as water.bin.gz.
+np.savez_compressed(out/'transport.npz',phi=np.fromstring((last/'phi').read_text().split('internalField',1)[1].split(';',1)[0].split('(',1)[1].split(')',1)[0],sep=' '),nut=field(last/'nut').ravel().astype('f4') if (last/'nut').exists() else np.zeros(1))
 for filename in ['log.mesh','log.solve']:
     with gzip.open(out/(filename+'.gz'),'wb') as f: f.write(Path(filename).read_bytes())
 (out/'case.json').write_text(json.dumps(info,allow_nan=False,indent=2))

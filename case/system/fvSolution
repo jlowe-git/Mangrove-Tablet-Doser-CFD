@@ -23,6 +23,7 @@ solvers
         tolerance 1e-9;
         relTol 0.05;
     }
+    "(k|omega).*" { $U; }
     UFinal { $U; relTol 0; }
 }
 SIMPLE
@@ -33,5 +34,5 @@ SIMPLE
 relaxationFactors
 {
     fields { p 0.25; }
-    equations { U 0.6; }
+    equations { U 0.6; k 0.55; omega 0.55; }
 }
