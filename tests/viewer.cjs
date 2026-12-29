@@ -54,6 +54,39 @@ async function test(){
     await ready(0)
     assert.equal(await page.locator('#flow0').inputValue(),'8.517177')
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+    for(const width of [390,1350]){
+      await page.setViewportSize({width,height:930})
+      await page.goto('http://127.0.0.1:8877/#pipe')
+      const drawn=async id=>{
+        await page.waitForFunction(id=>document.getElementById('b-canvas')?.dataset.ready===id,id,{timeout:15000})
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+        assert(await page.locator('#b-canvas').evaluate(el=>{
+          const x=el.getContext('2d').getImageData(0,0,el.width,el.height).data
+          return x.filter((n,i)=>i%4===3&&n>0).length>500
+        }))
+      }
+      await drawn('sharp-3-1-50-0')
+      assert.match(await page.locator('#b-stats').innerText(),/4\.5/)
+      await page.locator('#b-project').selectOption('z')
+      await page.locator('#b-pump').selectOption('10')
+      await page.locator('#b-count').selectOption('10')
+      await drawn('z-10-10-50-0')
+      await page.locator('#b-p').click()
+      await page.locator('#b-u').click()
+      await page.locator('#b-cl').click()
+      await page.locator('#b-law').selectOption('flux')
+      await page.locator('#b-isolation').fill('40')
+      assert.match(await page.locator('#b-kind').innerText(),/Estimated/)
+      await page.locator('#b-isolation').fill('100')
+      assert.match(await page.locator('#b-note').innerText(),/stopped/)
+      await page.locator('#b-reset').click()
+      await page.locator('#b-valves button[data-i="50"]').click()
+      await drawn('z-3-10-50-50')
+      await page.reload()
+      await drawn('z-3-10-50-50')
+      await page.goto('http://127.0.0.1:8877/#3d/z-10-1-2.4?field=cl')
+      await ready(0)
+    }
     assert.deepEqual(errors,[])
     console.log('Desktop and narrow-screen checks passed for',cases.length,'entries')
   }finally{await browser.close()}

@@ -30,7 +30,7 @@ function dosing(query){
     '<div class="layout"><form class="panel pad" id="inputs"><div class="line"><h2>Scenario</h2><button type="button" id="restore">Reset</button></div>'+
     projectMenu(s.project,'project',true)+'<label id="trialRow">Martin · 7 h benchmark<select id="trial"><option value="">Load a test flow…</option>'+options(trials.map(r=>[r.gpm,r.gpm+' US gpm · '+r.rate+' mg/min']),'')+'</select></label>'+choose('System flow profile','profile',profiles)+
     '<label id="customRow">24 hourly flows · L/min<textarea rows="3" id="custom"></textarea></label>'+
-    '<div class="twocol">'+number('Peak L/min','flow',0,5000)+number('Bypass %','split',0,100)+number('Hours','hours',1,168,1)+number('Tablets','count',1,3,1)+'</div>'+
+    '<div class="twocol">'+number('Peak L/min','flow',0,5000)+number('Bypass %','split',0,100)+number('Hours','hours',1,168,1)+number('Tablets','count',1,10,1)+'</div>'+
     choose('Dissolution law','law',laws)+number('Reference release · mg/min as Cl₂','rate',0,10000)+
     '<div class="twocol">'+number('g per tablet','grams',1,5000)+number('Available Cl₂ %','percent',0,100)+number('Flow exponent','exponent',.05,2)+number('Half-rate L/min','half',.01,100)+'</div>'+
     '<details><summary>Stagnation &amp; chlorine demand</summary><div class="twocol">'+number('Idle release %','idle',0,100)+number('Pool cap mg/L','limit',.1,100000)+number('Inlet mg/L','inlet',0,100)+number('Demand mg/L','demand',0,100)+number('Contact min','contact',0,10000)+number('Decay per h','decay',0,10)+'</div></details></form>'+
@@ -46,6 +46,9 @@ function dosing(query){
     $('count').max=project($('project').value).area.length
     if(+$('count').value>+$('count').max)$('count').value=$('count').max
     $('count').readOnly=isMartin
+    const countOk=project($('project').value).area[+$('count').value-1]!=null
+    $('count').setCustomValidity(countOk?'':'Select 1, 2, 3, 5 or 10 tablets.')
+    if(!countOk){$('out').textContent='Select 1, 2, 3, 5 or 10 tablets.';$('csv').disabled=true;return}
     $('rate').parentElement.firstChild.textContent=$('law').value==='total'?'Fixed total · mg/min as Cl₂':'Reference release · mg/min as Cl₂'
     $('customRow').hidden=$('profile').value!=='custom'
     $('flow').disabled=$('profile').value==='custom'

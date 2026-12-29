@@ -16,7 +16,7 @@ function pick(id,q,n,h){
 }
 async function asset(path){
   const info=cases.find(c=>c.id===path.split('/')[0])
-  const sources=info?.bundled?['results/',raw]:[raw]
+  const sources=info?.bundled?['results/']:[raw]
   for(const url of sources){
     try{const r=await fetch(url+path);if(r.ok)return r}catch{}
   }
@@ -35,11 +35,12 @@ function route(){
   const [path,params]=location.hash.slice(1).split('?')
   const [name,id,other]=path.split('/')
   const search=new URLSearchParams(params)
-  page=['compare','dose'].includes(name)?name:'3d'
-  for(const k of ['3d','compare','dose'])$('nav'+k).classList.toggle('active',page===k)
-  const [a,b]=({'3d':['FLOW & TRANSPORT','Flow through the doser'],compare:['PROJECTS','Compare CFD runs'],dose:['CHLORINE TRANSPORT','Dosing over time']})[page]
+  page=['compare','dose','pipe'].includes(name)?name:'3d'
+  for(const k of ['3d','compare','dose','pipe'])$('nav'+k).classList.toggle('active',page===k)
+  const [a,b]=({'3d':['FLOW & TRANSPORT','Flow through the doser'],pipe:['CONNECTED SYSTEM','Bypass + Main Line'],compare:['PROJECTS','Compare CFD runs'],dose:['CHLORINE TRANSPORT','Dosing over time']})[page]
   $('heading').textContent=b;$('eyebrow').textContent=a
   $('notice').textContent=''
+  if(page==='pipe'){pipePage(search,generation).catch(e=>{if(page==='pipe')$('notice').textContent=e.message});return}
   if(page==='dose'){dosing(search);return}
   if(!cases.length){$('content').innerHTML='<div class="panel">No field index available. <a href="'+repo+'/actions">View run status ↗</a> or explore <a href="#dose">dosing scenarios</a>.</div>';return}
   selected=cases.find(c=>c.id===id)||selected||pick('sharp',1,3,2.4)||cases[0]
@@ -63,7 +64,7 @@ function controls(c,k){
 }
 function diagnostics(c){
   const res=Math.max(...Object.values(c.residuals))
-  return '<details class="diagnostic"><summary>Run checks · '+(c.model||'laminar')+' · '+c.cells.toLocaleString()+' cells · '+c.iteration+' iterations · '+(res>1e-4||c.drift>.01?'Review convergence':'Screening only')+'</summary><p>Inlet / outlet '+fmt(c.qi,6)+' / '+fmt(c.qo,6)+' L/min · imbalance '+fmt(100*Math.abs(1-c.qo/c.qi))+'% · inlet Re '+Math.round(c.re)+'. Water volume '+fmt(c.volume,5)+' L vs CAD '+fmt(c.reference,5)+' L.</p><p>Last initial residuals '+Object.entries(c.residuals).map(([k,v])=>k+' '+v.toExponential(2)).join(' · ')+'. Inlet pressure change over the last write interval '+fmt(c.drift*100)+'%. Lowest pressure at XYZ ('+c.lowAt.map(x=>x.toFixed(1)).join(', ')+') mm.</p>'+(c.chlorine?'<p>Chlorine recovered '+fmt(100*c.chlorine.recovery,6)+'% · scaled equation residual '+c.chlorine.residual.toExponential(2)+' · '+c.chlorine.sourceCells+' source cells · <a href="'+repo+'/actions/runs/'+c.chlorine.job+'">Transport run ↗</a></p>':'')+'<p><a href="'+repo+'/actions/runs/'+c.run+'">Solver job ↗</a> · <a href="'+repo+'/tree/fields/'+c.id+'">Fields &amp; logs ↗</a> · <a download href="cad/'+c.project+'.zip">CAD ZIP ↓</a></p></details>'
+  return '<details class="diagnostic"><summary>Run checks · '+(c.model||'laminar')+' · '+c.cells.toLocaleString()+' cells · '+c.iteration+' iterations · '+(res>1e-4||c.drift>.01?'Review convergence':'Screening only')+'</summary><p>Inlet / outlet '+fmt(c.qi,6)+' / '+fmt(c.qo,6)+' L/min · imbalance '+fmt(100*Math.abs(1-c.qo/c.qi))+'% · inlet Re '+Math.round(c.re)+'. Water volume '+fmt(c.volume,5)+' L vs CAD '+fmt(c.reference,5)+' L.</p><p>Last initial residuals '+Object.entries(c.residuals).map(([k,v])=>k+' '+v.toExponential(2)).join(' · ')+'. Inlet pressure change over the last write interval '+fmt(c.drift*100)+'%. Lowest pressure at XYZ ('+c.lowAt.map(x=>x.toFixed(1)).join(', ')+') mm.</p>'+(c.chlorine?'<p>Chlorine recovered '+fmt(100*c.chlorine.recovery,6)+'% · scaled equation residual '+c.chlorine.residual.toExponential(2)+' · '+c.chlorine.sourceCells+' source cells · <a href="'+repo+'/actions/runs/'+c.chlorine.job+'">Transport run ↗</a></p>':'')+'<p><a href="'+repo+'/actions/runs/'+c.run+'">Solver job ↗</a> · <a href="'+repo+'/tree/'+(c.bundled?'main/results':'fields')+'/'+c.id+'">Fields &amp; logs ↗</a>'+(c.bundled&&['z','sharp'].includes(c.project)?' · <a download href="results/'+c.id+'/paraview.zip">ParaView cutaway ↓</a>':'')+' · <a download href="cad/'+c.project+'.zip">CAD ZIP ↓</a></p></details>'
 }
 function flow(){
   const gen=generation
@@ -73,7 +74,7 @@ function flow(){
   const redraw=()=>renderers.forEach(r=>r.render())
   const button=(id,text,active)=>'<button id="'+id+'" aria-pressed="'+!!active+'">'+text+'</button>'
   $('content').innerHTML='<section class="panel hydro"><div class="line tools"><div class="group">'+button('p','Pressure',view.field==='p')+button('u','Speed',view.field==='u')+button('cl','Chlorine',view.field==='cl')+'</div><div class="group">'+button('half','Cutaway',view.mode==='half')+button('surface','Surface',view.mode==='surface')+button('plane','Center plane',view.mode==='plane')+'</div><div class="group">'+button('traces','Flow paths',view.traces)+(view.field==='p'?button('mark','Minimum',view.mark):'')+button('pair',second?'Close split':'Split view',!!second)+'</div></div>'+
-    sourceControls(group)+'<div class="viewers '+(second?'split':'')+'">'+group.map((c,k)=>'<div class="model">'+controls(c,k)+'<div class="stage"><canvas id="canvas'+k+'" aria-label="Interactive water field. Drag to orbit. Scroll to zoom."></canvas><div class="stamp">'+project(c.project).name+' <span> / '+fmt(c.flow,4)+' L/min</span></div><span class="message" id="msg'+k+'">Loading cell data…</span><div class="tip" hidden></div><div class="legend"><div class="line"><span>'+ (view.field==='p'?'Relative pressure · Pa':view.field==='cl'?'Added chlorine · mg/L as Cl₂':'Speed · m/s')+'</span></div><div class="ramp"></div><div class="line ticks"></div></div></div>'+
+    sourceControls(group)+'<div class="viewers '+(second?'split':'')+'">'+group.map((c,k)=>'<div class="model">'+controls(c,k)+'<div class="stage"><canvas id="canvas'+k+'" aria-label="Interactive water field. Drag to orbit. Scroll to zoom."></canvas><div class="stamp">'+project(c.project).name+(c.project==='z'?' · Top → bottom':'')+' <span> / '+fmt(c.flow,4)+' L/min</span></div><span class="message" id="msg'+k+'">Loading cell data…</span><div class="tip" hidden></div><div class="legend"><div class="line"><span>'+ (view.field==='p'?'Relative pressure · Pa':view.field==='cl'?'Added chlorine · mg/L as Cl₂':'Speed · m/s')+'</span></div><div class="ramp"></div><div class="line ticks"></div></div></div>'+
     (view.field==='cl'?chlorStats(c):stats([metric('Minimum pressure',fmt(c.low),'Pa'),metric('Inlet − outlet',fmt(c.dp),'Pa'),metric('Peak speed',fmt(c.vmax),'m/s')]))+describe(c)+diagnostics(c)+'</div>').join('')+'</div>'+
     '<div class="line help"><span>Drag to rotate · Shift-drag to pan · Scroll to zoom · Hover to probe</span><div class="group"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button>'+button('pan','Pan',view.pan)+'<button id="front">Front</button><button id="reset">Reset</button></div></div></section>'+
     '<div class="callout"><b>Reading the field</b> &nbsp; '+(view.field==='cl'?'Steady passive transport with zero added chlorine at the inlet, uniform release over the exposed tablet and no decay. The outlet mean reflects release divided by bypass flow, before main-line dilution. Peak cells are sensitive to the mesh and may exceed physical solubility.':'Pressure is relative to the outlet. The minimum marker projects the lowest cell in the full volume.')+' Gray outlines show the tablet section. Traces follow velocity with normalized animation speed. Narrow gaps and local extrema need finer meshes.</div>'
@@ -169,14 +170,14 @@ function compare(){
 }
 
 async function start(){
-  projects=await (await fetch('projects.json?v=4')).json()
+  projects=await (await fetch('projects.json?v=8')).json()
   const runs=new Map()
   await Promise.all(['results/',raw].map(async base=>{
     try{
       const r=await fetch(base+'index.json?v='+Math.floor(Date.now()/60000),{cache:'no-cache',signal:AbortSignal.timeout(6500)})
       if(!r.ok)return
       for(const c of await r.json()){
-        if(!project(c.project))continue
+        if(!project(c.project)||(c.project==='z'&&c.direction!=='top-down'))continue
         const old=runs.get(c.id),bundled=base==='results/'
         if(!old||Number(old.run)<Number(c.run)||(c.run===old.run&&(Number(c.chlorine?.job||0)>Number(old.chlorine?.job||0)||(c.chlorine?.job===old.chlorine?.job&&bundled))))runs.set(c.id,{...c,bundled})
       }

@@ -1,0 +1,53 @@
+name: Assemble and check pipe study
+on:
+  push:
+    branches: [pipe-study]
+    paths: [bundle.json]
+permissions:
+  contents: read
+jobs:
+  assemble:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load solved domains
+        run: |
+          set -eo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for id in $(jq -r '.cad,.chambers[],.loops[]' bundle.json); do
+            [[ $id =~ ^[0-9]+$ ]]
+            git fetch --depth=1 origin refs/heads/data-$id:refs/remotes/origin/data-$id
+          done
+          git restore --source="origin/data-$(jq -r .cad bundle.json)" --worktree cad projects.json
+          test -f cad/line-z.zip
+          for id in $(jq -r '.chambers[]' bundle.json); do
+            git diff --name-only HEAD origin/data-$id -- results/ | grep '^results/' | xargs -r git restore --source="origin/data-$id" --worktree --
+          done
+          for id in $(jq -r '.loops[]' bundle.json); do
+            mkdir /tmp/run$id
+            git archive origin/data-$id pipe | tar -xf - -C /tmp/run$id
+          done
+      - name: Package cutaways and diagnostics
+        run: |
+          pip install numpy
+          python tools/package_study.py $(jq -r '.loops[]|"/tmp/run"+tostring' bundle.json)
+          python tools/check_fields.py results
+      - name: Test viewer
+        run: |
+          for js in *.js; do node --check "$js"; done
+          node tests/balance.js
+          node tests/loops.cjs
+          npm install --no-save playwright-core
+          python3 -m http.server 8877 --bind 127.0.0.1 >/tmp/http.log 2>&1 &
+          node tests/viewer.cjs
+      - name: Stage checked snapshot
+        run: |
+          git add -f results pipe screening.csv cad projects.json
+          git commit -m "Publish checked top-fed Z and connected water loop simulations"
+          git push origin HEAD:refs/heads/checked-$GITHUB_RUN_ID
+          git rev-parse HEAD 'HEAD^{tree}' 'HEAD:results'
+          git ls-tree HEAD results pipe cad

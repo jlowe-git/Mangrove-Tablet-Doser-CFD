@@ -4,11 +4,41 @@
 
 **Research preview.** OpenFOAM 14 provides water pressures, velocities and face fluxes. The 3D chlorine tab solves steady passive transport using those fluxes. The time-series tab uses a separate well-mixed mass balance. Tablet release is prescribed in both. Use these to plan comparisons and bench measurements. They do not establish safe operating settings or a dose for a drinking water system.
 
-## Current study
+## Bypass + Main Line
+
+[Open the loop](https://jlowe-git.github.io/Mangrove-Tablet-Doser-CFD/#pipe) · [All connected cases](pipe/screening.csv) · [CTI-8 STEP](cad/line-sharp.zip) · [Evidence Action Z STEP](cad/line-z.zip)
+
+The Z inlet is now the upper tee. Flow leaves through the lower elbow. The isolated Z model uses the right-hand inlet, so its inlet velocity points toward negative X. A 180° rotation about Z faces that same inlet upstream in the connected model. The original ten Z fields have been replaced. Both sharp and Z now support 1, 2, 3, 5 and 10 disks. The individual chamber comparison adds the two larger stacks at 1 L/min. The combined loop has all five counts at both pump flows.
+
+### Boundary conditions and geometry
+
+The 4-inch main (101.6 mm assumed bore) runs from −900 to +1700 mm at elevation −470 mm. The two risers are 1 m apart, with 400 mm before the first tee and 1200 mm after the return. The 1-inch bypass (25.4 mm assumed bore) connects to the original device bores. The outlet leg contains two 12 mm long restrictions at X = 340 and 423 mm, dosing first and isolation second. The model prescribes 1 or 10 m³/h, zero relative pressure at the outlet and stationary no-slip walls. No pump curve, imposed pump pressure, check valve, tank, main throttling valve or absolute site pressure is assumed.
+
+[Geometry code](tools/line.py) joins the chamber's water STL to pipe primitives on a nominal 3.2 mm Cartesian grid. [CAD code](tools/combined_cad.py) uses the same nominal dimensions and the chamber STEP. Grid snapping changes the actual valve areas and pipe lengths slightly. STEP downloads include the 50% / 0% setup. The screening model uses steady OpenFOAM 14 with k-ω SST throughout the connected domain, even where a slow bypass may be laminar. Check sensitivity to mesh, inlet development, turbulence treatment, orifice resolution and solver duration. The pressure field excludes elevation. Small pressure differences and release hot spots are especially uncertain.
+
+### What changes when a valve moves
+
+Each stack has a fully coupled hydraulic calculation at 50% / 0% closure. Three-tablet cases add 0% / 0%, 75% / 0% and 50% / 50%. Closing 50% blocks half the ideal circular area, leaving 70.7% of the bore diameter. This is an assumed restriction geometry. Measure valve position versus flow and pressure loss to calibrate a real valve.
+
+Other settings use the ratio R = (Qmain / Qbranch)² from the same project's three-tablet CFD at the selected pump flow. Dosing-valve resistance is linearly interpolated in [closure / (100 − closure)]² between the 0%, 50% and 75% anchors. The change in R from 50% / 0% to 50% / 50% sets the isolation coefficient in the same coordinate. These approximate additive losses scale each stack's baseline R. Qbranch = Qpump / (1 + √R). Values beyond the last anchors are extrapolated. Closing either valve completely stops bypass delivery. No trapped-water or restart simulation is attempted. The cutaway stays on the labeled reference run whenever the split is estimated.
+
+### Chlorine
+
+Every solved field uses a steady unit source on the wetted stack and the archived OpenFOAM face fluxes. The viewer applies a fixed total (default 75 mg/min), Martin's mean of 345 mg/min, or the thesis 2D surface flux transferred to the stack area. The latter two are sensitivity assumptions from the existing [Martin benchmark](https://open.clemson.edu/all_theses/3426/). The fixed release does not increase automatically with count. At positive branch flow the bypass mean is release divided by branch flow. The ideal mixed concentration is release divided by total pump flow. Restricting the bypass cannot tune the latter under prescribed release. At very low flows this may imply physically impossible concentrations. Actual dosing requires a flow-dependent dissolution law and measurements.
+
+The cutaway plots added chlorine as Cl₂ under zero inlet chlorine, zero demand and zero decay. The storage tank and changes over time are excluded. Outlet CV is the flux-weighted standard deviation divided by the flux-weighted mean across the last section. Inspect the CV before using a single sample to represent the pipe. A mass-balance average alone does not demonstrate complete mixing.
+
+### Reproduction and ParaView
+
+All connected cases are listed in [loop-matrix.json](loop-matrix.json). In a clean working tree with the committed CAD, NumPy, SciPy, PyAMG and Foundation OpenFOAM 14, run `bash tools/line.sh line z 3 10 50 0` for three tablets at 10 m³/h. Arguments give project, count, pump m³/h, dosing closure and isolation closure. Use a fresh output folder per run. The full domains are in the data branches linked below each cutaway, including diagnostics, velocity, pressure, face fluxes and unit chlorine. Generate a cutaway with `python tools/cutaway.py pipe/z-3-10-50-0` in the runner workspace. The downloadable ZIP contains a ready-to-open VTK and a pvpython script that writes three ParaView states. The VTK includes the unit field, 75 mg/min, Martin flux and Martin mean. Use Calculator to multiply the unit field by a different total release.
+
+The study workflow on a branch named pipe-study reads study.json. Submit a subset of [loop-matrix.json](loop-matrix.json) or add a new pump flow with the same full set of anchors. Add successful data run IDs to bundle.json. The bundle workflow stages a checked branch after solver and viewer tests. Review the CSV and merge the staged snapshot to publish. Preserve archived result branches. This website serves precomputed fields and runs its split estimates locally.
+
+## Earlier chamber study (historical, before Z reversal)
 
 [Compare the lowered stack with the original](https://jlowe-git.github.io/Mangrove-Tablet-Doser-CFD/#3d/lower-3-4.391078-2.4/sharp-3-4.391078-2.4?field=cl&mode=plane&source=custom&rate=75) · [Martin at 1.16 US gpm](https://jlowe-git.github.io/Mangrove-Tablet-Doser-CFD/#3d/martin-1-4.391078-2.4?field=cl&mode=plane&source=auto) · [Seven-hour benchmark](https://jlowe-git.github.io/Mangrove-Tablet-Doser-CFD/#dose?project=martin&trial=1.16)
 
-The expanded archive contains 44 hydraulic cases on five Projects, 12,714,535 water cells in total. Twenty runs use the turbulence model. The largest inlet–outlet mismatch is 0.00305% and the largest change in pressure drop over the last 80 iterations is 0.34%. **37 of 44 runs still trip the residual review flag.** Treat them as screening results. Longer and time-dependent solutions, mesh refinement and comparison to measurements are needed before interpreting fine differences.
+The original expanded archive contained 44 hydraulic cases on five Projects, 12,714,535 water cells in total. Twenty runs use the turbulence model. The largest inlet–outlet mismatch is 0.00305% and the largest change in pressure drop over the last 80 iterations is 0.34%. **37 of 44 runs still trip the residual review flag.** Treat them as screening results. Longer and time-dependent solutions, mesh refinement and comparison to measurements are needed before interpreting fine differences.
 
 The original low-flow sweep is retained. [sweep.json](sweep.json) records the full additional batch. [screening.csv](screening.csv) lists hydraulic and transport diagnostics, explicitly including the imposed source used for the displayed default chlorine results. The additional three-tablet design comparisons use 3.142, 4.391, 6.927 and 8.517 L/min **through the bypass**. Measure the actual split at the site. These values come from a laboratory range and do not establish a design limit or a typical field flow.
 
@@ -28,7 +58,7 @@ The small difference between the displayed modeled outlet and the measurements c
 
 For the seven-hour presets, each point sets its own fixed release and branch flow. The bypass is 100% of the displayed stream to report the undiluted effluent, with zero initial added chlorine, zero demand and no decay. An illustrative 400 g, 65% available-chlorine inventory avoids premature depletion during each test. The experiment's startup transient and the remaining tablet mass are not fitted.
 
-## First sweep
+## First sweep (historical, before Z reversal)
 
 [Summary CSV](screening.csv) · [Flow sweep](https://github.com/jlowe-git/Mangrove-Tablet-Doser-CFD/actions/runs/52562105178) · [Tablet counts](https://github.com/jlowe-git/Mangrove-Tablet-Doser-CFD/actions/runs/52562729911) · [Mesh sensitivity](https://github.com/jlowe-git/Mangrove-Tablet-Doser-CFD/actions/runs/52563488340)
 
@@ -55,18 +85,18 @@ The Z has a smaller port and different flow path, so these runs cannot isolate t
 | Project | Design | CAD |
 | --- | --- | --- |
 | CTI-8 · Sharp | Square tee bushing shoulders | [sharp.zip](cad/sharp.zip) |
-| Evidence Action · Z | Lower elbow and upper tee with vertical cartridge | [z.zip](cad/z.zip) |
+| Evidence Action · Z | Upper tee inlet and lower elbow outlet | [z.zip](cad/z.zip) |
 | CTI-8 · Tapered | Experimental transitions into the tee | [tapered.zip](cad/tapered.zip) |
 | CTI-8 · No plate | Low stack on the tee floor | [lower.zip](cad/lower.zip) |
 | Martin 2020 · Cange | Same-side laboratory analogue | [martin.zip](cad/martin.zip) |
 
-The Martin ZIP contains one tablet only. The other ZIPs contain a reference STEP model, water-domain STEP and ASCII STL files for 1, 2 and 3 tablets, and CAD checks. The STEP files use millimeters and the STL coordinates are meters. These are design reconstructions. Confirm the assembly, slot clearances, tablet dimensions and wetted area against the actual hardware. The simulated water volume is fully flooded. The domain ends at the two connection ports and excludes the rest of the distribution network.
+The sharp and Z ZIPs also include 5- and 10-tablet water domains. The Martin ZIP contains one tablet only. The other ZIPs contain a reference STEP model, water-domain STEP and ASCII STL files for 1, 2 and 3 tablets, and CAD checks. The STEP files use millimeters and the STL coordinates are meters. These are design reconstructions. Confirm the assembly, slot clearances, tablet dimensions and wetted area against the actual hardware. The simulated water volume is fully flooded. The domain ends at the two connection ports and excludes the rest of the distribution network.
 
 ## Run another case
 
 **On GitHub**, choose [Run doser CFD](https://github.com/jlowe-git/Mangrove-Tablet-Doser-CFD/actions/workflows/solve.yml) → Run workflow → main. Enter a Project ID (`sharp`, `z`, `tapered`, `lower`, `martin` or `all`), flows such as `[0.5,1,1.66]`, counts such as `[3]` and pitch in mm. Editing [batch.json](batch.json) on main also triggers a run. Use a single combination to test a new design first.
 
-The matrix limits the screening workflow to 0.05–8.52 L/min, 1–3 tablets, 1.5–3 mm cells and at most 30 jobs per request. These are workflow limits, not device specifications. Check Reynolds number for each new geometry. Revisit the physics and near-wall resolution before widening the range.
+The matrix limits the screening workflow to 0.05–8.52 L/min, 1, 2, 3, 5 or 10 tablets as available, 1.5–3 mm cells and at most 30 jobs per request. These are workflow limits, not device specifications. Check Reynolds number for each new geometry. Revisit the physics and near-wall resolution before widening the range.
 
 The save job merges successful hydraulic results into the **fields** branch. Failed jobs keep their diagnostic artifacts and do not replace saved results. The Transport chlorine workflow then adds concentration fields. A manual dispatch of that workflow fills missing fields. Refresh Pages once both archive jobs complete. Raw GitHub caching can delay new results. The public viewer reads the fields branch, with a bundled results snapshot as fallback. The job ID and source commit identify the solver configuration. Repeating an identical Project, count, flow and pitch replaces that entry in the current index. Older versions remain in Git history. Use a new Project ID to preserve direct side-by-side access to an earlier geometry. The full native case including `water.foam` is also available under Actions artifacts for seven days. Download and extract it, then open `water.foam` in ParaView. The viewer itself requires no manual ParaView steps. A failed installation times out after five minutes so it can be retried on a fresh runner.
 

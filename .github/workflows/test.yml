@@ -15,6 +15,7 @@ jobs:
         run: |
           for js in *.js; do node --check "$js"; done
           node tests/balance.js
+          node tests/loops.cjs
       - uses: actions/checkout@v4
         with:
           ref: fields

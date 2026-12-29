@@ -122,3 +122,29 @@ button:disabled{opacity:.45;cursor:default}
 td .review{font-size:10px;margin-top:3px}
 @media(max-width:1340px){.split .selects{grid-template-columns:1.3fr 1fr}}
 @media(max-width:780px){.scroll th:first-child,.scroll td:first-child{max-width:135px}.selects,.split .selects{grid-template-columns:1fr 1fr}.chem{gap:10px}.chem label{width:100%}.tip{font-size:11px}}
+
+.pl-grid{display:grid;grid-template-columns:242px minmax(0,1fr);gap:16px;align-items:start}
+.pl-side{padding:18px;display:grid;gap:15px}
+.pl-side fieldset{border:solid var(--line);border-width:1px 0;margin:0;padding:14px 0 12px;min-width:0}
+.pl-side legend{font-weight:700;font-size:14px;padding:0 8px 0 0}
+.valve output{float:right;color:var(--teal);font-size:14px}
+.valve input{min-height:23px;padding:0;margin:6px 0 8px;accent-color:var(--teal);cursor:pointer}
+.pl-open{margin:-7px 0 6px;font-size:11px;color:var(--muted)}
+.pl-side button{font-size:12px;min-height:28px;padding:5px 10px}
+.pl-plot{height:clamp(335px,32vw,520px);background:#092638}
+.pl-map .tools{padding:13px 16px}
+#b-kind{font-size:12px;font-weight:650;color:var(--teal)}
+#b-caption{background:#103347;color:#d7ebf5;padding:9px 16px;font-size:12px}
+.pl-legend{display:flex;align-items:center;justify-content:space-between;padding:9px 16px 12px;gap:10px;flex-wrap:wrap;font-size:12px;background:#f2f7f9}
+.pl-legend>div:first-child{width:min(310px,100%)}
+#b-note{padding:13px 18px;background:#e9f7f4;color:#255953;font-size:13px}
+#b-note strong{color:#90510d}
+.pl-summary{margin-top:16px}
+.pl-summary table{margin:12px 0}
+.pl-summary .current td{background:#e9f7f4!important}
+.pl-summary td button{margin-right:8px;min-width:42px;padding:4px 9px;min-height:30px}
+.pl-summary p{margin-top:9px}
+@media(max-width:1080px){header .link{display:none}nav{gap:16px}.pl-map .stats{display:grid;grid-template-columns:1fr 1fr}.pl-grid{grid-template-columns:215px minmax(0,1fr)}}
+@media(max-width:820px){.top{height:auto;gap:10px;padding-top:10px}nav{width:100%;justify-content:space-between;height:auto;gap:7px}nav a{font-size:12px;padding:6px 0;text-align:center;line-height:1.25}.pl-grid{grid-template-columns:minmax(0,1fr)}.pl-side{grid-template-columns:1fr 1fr;gap:10px;padding:12px}.pl-side fieldset,.pl-side p{grid-column:1/-1}.pl-side fieldset{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:5px 0}.pl-open{display:none}.pl-plot{height:clamp(235px,52vw,380px)}.pl-legend{padding:8px}.pl-side .twocol{grid-template-columns:1.4fr 1fr;gap:6px}.pl-side select{padding:6px 1px}.pl-summary .line{flex-wrap:wrap}.pl-map .tools{padding:10px}.pl-legend>div:first-child{width:100%}.pl-side .valve{font-size:11px}}
+
+.pl-sub{margin-top:18px}

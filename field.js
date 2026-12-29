@@ -51,7 +51,7 @@ async function hydraulic(c){
     if(wall)surface.push(i)
     if(y===mid)plane.push(i)
     if((wall&&y>mid)||y===mid)half.push(i)
-    if(((x===0&&(!meta.sameSide||c.origin[2]+z*c.step[2]>meta.splitZ)&&i%3===0)||i%2603===0)&&speed[i]>c.vmax*.008)seeds.push(i)
+    if(((x===(meta.reverseX?nx-1:0)&&(!meta.sameSide||c.origin[2]+z*c.step[2]>meta.splitZ)&&i%3===0)||i%2603===0)&&speed[i]>c.vmax*.008)seeds.push(i)
   }
   // Geometry follows U. Tracer animation uses normalized distance, not elapsed time.
   const paths=[]
