@@ -33,9 +33,10 @@ jobs:
           done
       - name: Package cutaways and diagnostics
         run: |
-          pip install numpy
+          pip install numpy vtk
           python tools/package_study.py $(jq -r '.loops[]|"/tmp/run"+tostring' bundle.json)
           python tools/check_fields.py results
+          python tools/check_vtk.py
       - name: Test viewer
         run: |
           for js in *.js; do node --check "$js"; done

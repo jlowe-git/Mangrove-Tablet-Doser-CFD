@@ -152,7 +152,7 @@ function compare(){
   const rates=unique(cases.map(c=>c.flow)).sort((a,b)=>a-b)
   let html='<section class="panel pad"><div class="line"><h2>Project × bypass flow</h2><select id="quantity" aria-label="Comparison metric">'+options([['low','Minimum pressure · Pa'],['dp','Pressure drop · Pa'],['vmax','Peak speed · m/s'],['outlet','Chlorine at outlet · mg/L'],['peak','Peak cell chlorine · mg/L'],['drift','Change in pressure drop · %']],'low')+'</select></div><p>Open a result to inspect the 3D field. <a href="#3d/lower-3-4.391078-2.4/sharp-3-4.391078-2.4?field=cl&mode=plane&source=custom&rate=75&span=outlet">Compare plate removal at equal release ↗</a></p><div id="sweep"></div><div class="scroll"><table><thead><tr><th>Project</th><th>Tablets</th><th>Mesh</th>'+rates.map(q=>'<th>'+fmt(q,4)+' L/min</th>').join('')+'<th>Files</th></tr></thead><tbody>'
   for(const p of projects){
-    for(const pair of unique(available(p.id).map(c=>c.count+'/'+c.pitch)).sort()){
+    for(const pair of unique(available(p.id).map(c=>c.count+'/'+c.pitch)).sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b))){
       const [n,h]=pair.split('/').map(Number)
       html+='<tr><td><b>'+p.name+'</b><small>'+p.note+' · '+p.type+'</small></td><td>'+n+'</td><td>'+h+' mm</td>'+rates.map(q=>{
         const c=cases.find(x=>x.project===p.id&&x.flow===q&&x.count===n&&x.pitch===h)

@@ -74,6 +74,7 @@ async function test(){
       await page.locator('#b-p').click()
       await page.locator('#b-u').click()
       await page.locator('#b-cl').click()
+      await page.locator('#b-range').selectOption('branch')
       await page.locator('#b-law').selectOption('flux')
       await page.locator('#b-isolation').fill('40')
       assert.match(await page.locator('#b-kind').innerText(),/Estimated/)

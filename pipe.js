@@ -34,10 +34,10 @@ async function pipePage(params,gen){
   const ids=unique(pipeIndex.map(c=>c.project)).sort()
   const counts=unique(pipeIndex.map(c=>c.count)).sort((a,b)=>a-b)
   const pumps=unique(pipeIndex.map(c=>c.pump)).sort((a,b)=>a-b)
-  const s={project:'sharp',pump:1,count:3,control:50,isolation:0,law:'fixed',rate:75,field:'cl'}
+  const s={project:'sharp',pump:1,count:3,control:50,isolation:0,law:'fixed',rate:75,field:'cl',range:'log'}
   const fields={p:'Pressure',u:'Velocity',cl:'Chlorine'}
   const laws={fixed:'Fixed total release',flux:'Martin · surface flux',mean:'Martin · mean release'}
-  const allowed={project:ids,pump:pumps,count:counts,field:Object.keys(fields),law:Object.keys(laws)}
+  const allowed={range:['log','main','branch'],project:ids,pump:pumps,count:counts,field:Object.keys(fields),law:Object.keys(laws)}
   for(const k of Object.keys(s)){
     if(!params.has(k))continue
     const v=typeof s[k]==='number'?Number(params.get(k)):params.get(k)
@@ -53,7 +53,7 @@ async function pipePage(params,gen){
     menu('Chlorine release','law',Object.entries(laws))+
     '<label id="b-rate-wrap">Total mg/min as Cl₂<input type="number" required min="0" max="10000" step="any" id="b-rate" value="'+s.rate+'"></label>'+
     '<p id="b-source"></p></aside>'+
-    '<section class="panel pl-map"><div class="line tools"><div class="group">'+Object.entries(fields).map(([id,title])=>'<button id="b-'+id+'">'+title+'</button>').join('')+'</div><span id="b-kind"></span></div>'+
+    '<section class="panel pl-map"><div class="line tools"><div class="group">'+Object.entries(fields).map(([id,title])=>'<button id="b-'+id+'">'+title+'</button>').join('')+'</div><div id="b-color">'+menu('Chlorine scale','range',[['log','Log · full field'],['main','Main · 2× mean'],['branch','Bypass · 2× mean']])+'</div><span id="b-kind"></span></div>'+
     '<div id="b-caption"></div><div class="pl-plot"><canvas id="b-canvas" aria-label="Connected water circuit, center cutaway. Pump on left, return to tank on right."></canvas></div>'+
     '<div class="pl-legend"><div><span id="b-units"></span><div class="ramp"></div><div class="line" id="b-ticks"></div></div><div id="b-probe">Hover to inspect a water cell</div><div class="group"><button id="b-less" aria-label="Zoom out">−</button><button id="b-fit">Fit</button><button id="b-more" aria-label="Zoom in">+</button></div></div>'+
     '<div id="b-stats"></div><div id="b-note"></div></section></div>'+
@@ -74,6 +74,7 @@ async function pipePage(params,gen){
       el(k).setAttribute('aria-valuetext',s[k]+' percent closed')
     }
     for(const k in fields)el(k).setAttribute('aria-pressed',k===s.field)
+    el('color').hidden=s.field!=='cl'
     el('rate-wrap').hidden=s.law!=='fixed'
     el('source').textContent=({fixed:'A single total rate across the stack, independent of flow and tablet count.',flux:'0.035 mol/m²/s transferred to the wetted stack area. This extrapolates a 2D assumption.',mean:'345 mg/min for the entire stack. Martin’s experimental mean came from a single tablet.'})[s.law]
     el('kind').textContent=exact?'OpenFOAM · cutaway':'Estimated split · reference cutaway'
@@ -90,7 +91,7 @@ async function pipePage(params,gen){
       return '<tr class="'+(x===c&&exact?'current':'')+'"><td><button data-c="'+x.control+'" data-i="'+x.isolation+'">'+x.control+'% / '+x.isolation+'% ↗</button></td>'+[r.q,100*r.q/total,r.branchCl,r.mixed].map(v=>'<td>'+fmt(v,5)+'</td>').join('')+'<td>'+fmt(x.outletCV*100,4)+'%</td></tr>'
     }).join('')
     const res=Math.max(...Object.values(c.residuals))
-    el('check').innerHTML='<p><b>'+((res>1e-4||c.drift>.01)?'Review convergence':'Screening result')+'</b> · '+c.cells.toLocaleString()+' cells · '+fmt(c.dp,4)+' Pa inlet relative to outlet · '+fmt(100*Math.abs(c.qo/c.qi-1))+'% water imbalance · '+fmt(c.chlorine.recovery*100,6)+'% chlorine recovered. Largest final initial residual '+res.toExponential(2)+'.</p>'+
+    el('check').innerHTML='<p><b>'+((res>1e-4||c.drift>.01)?'Review convergence':'Screening result')+'</b> · '+c.cells.toLocaleString()+' cells · '+fmt(c.dp,4)+' Pa inlet relative to outlet · '+fmt(100*Math.abs(c.qo/c.qi-1))+'% water imbalance · '+fmt(c.chlorine.recovery*100,6)+'% chlorine recovered. Pressure change over the final 80 iterations '+fmt(c.drift*100,3)+'%. Largest initial residual in the final iteration '+res.toExponential(2)+'.</p>'+
     '<p>The outlet is 1.2 m beyond the return. Flow-weighted concentration CV is '+fmt(c.outletCV*100,4)+'%. The mixed value is a mass balance across the whole pipe. A single tap can differ. The storage tank is excluded.</p>'+
     '<p>Only 50% / 0% is solved for every stack. Three tablets also have 0% / 0%, 75% / 0% and 50% / 50%. Other settings estimate the split from those runs using additive restriction losses. Estimates beyond 75% dosing or 50% isolation closure are extrapolations. Pressure excludes static elevation.</p>'+
     '<p><a href="cad/line-'+c.project+'.zip">Loop STEP · 50% / 0% ↓</a> &nbsp; <a href="pipe/'+c.id+'/paraview.zip">ParaView cutaway ↓</a> &nbsp; <a href="'+repo+'/tree/data-'+c.run+'/pipe/'+c.id+'">Full fields ↗</a> &nbsp; <a href="'+repo+'/actions/runs/'+c.run+'">Solver run ↗</a></p>'
@@ -128,9 +129,14 @@ function pipeCut(canvas,el){
     if(!values)return
     const [sx,,sz]=c.step
     const lo=field==='p'?c.low:0
-    const hi=field==='p'?c.high:field==='u'?c.vmax:Math.max(1e-12,rate*c.chlorine.meanOutlet*2)
-    el('units').textContent=field==='p'?'Pressure · Pa relative to outlet':field==='u'?'Velocity magnitude · m/s':'Chlorine · mg/L as Cl₂ · clipped at 2× outlet'
-    el('ticks').innerHTML=[0,.25,.5,.75,1].map(t=>'<span>'+fmt(lo+t*(hi-lo),3)+'</span>').join('')
+    const range=el('range').value, log=field==='cl'&&range==='log'&&rate>0
+    const hi=field==='p'?c.high:field==='u'?c.vmax:rate*(range==='log'?c.chlorine.peak:range==='main'?c.chlorine.meanOutlet*2:2/c.branch)
+    const unitCl=rate*c.chlorine.meanOutlet*.1
+    const logMax=log?Math.log1p(hi/unitCl):1
+    const legendValue=t=>log?unitCl*Math.expm1(t*logMax):lo+t*(hi-lo)
+    const colorValue=x=>log?Math.log1p(x/unitCl)/logMax:(x-lo)/(hi-lo||1)
+    el('units').textContent=field==='p'?'Pressure · Pa relative to outlet':field==='u'?'Velocity magnitude · m/s':'Residual · mg/L as Cl₂ · '+(range==='log'?'log scale':'clipped at 2× '+(range==='main'?'outlet':'bypass'))
+    el('ticks').innerHTML=[0,.25,.5,.75,1].map(t=>'<span>'+fmt(legendValue(t),3)+'</span>').join('')
     const factor=field==='cl'?rate:1
     const k={p:2,u:3,cl:4}[field]
     unit=Math.min((w-32)/2.60,(h-85)/1.05)*zoom
@@ -147,7 +153,7 @@ function pipeCut(canvas,el){
     for(let i=0;i<values.length;i+=5){
       let [x,y]=pos(values[i]-sx/2,values[i+1]+sz/2)
       if(x>w||y>h||x<-unit*sx||y<-unit*sz)continue
-      const t=Math.round(255*(values[i+k]*factor-lo)/(hi-lo))
+      const t=Math.round(255*colorValue(values[i+k]*factor))
       ctx.fillStyle=palette[Math.max(0,Math.min(255,t))]
       ctx.fillRect(x,y,sx*unit+.5,sz*unit+.5)
     }
@@ -160,7 +166,7 @@ function pipeCut(canvas,el){
     label(-.9,-.53,'Pump →','left',17)
     label(1.7,-.53,'→ Tank','right',17)
     label(.15,-.53,'4″ main','center',17)
-    label(-.5,.045,'1″ bypass →','left',-5)
+    label(-.26,.045,'1″ bypass →','center',-5)
     if(w>=530){
       label(-.5,-.24,'↑','right')
       label(.53,c.returnZ-.08,'↓','left')
