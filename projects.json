@@ -5,14 +5,28 @@
     "note": "Square shoulders at the tee bushings",
     "type": "Reference",
     "area": [
-      10306,
-      16051,
-      21796
+      10305.71196,
+      16051.0566,
+      21796.40125,
+      null,
+      33287.09054,
+      null,
+      null,
+      null,
+      null,
+      62013.81376
     ],
     "litres": [
-      4.0305,
-      3.921,
-      3.8116
+      4.03046,
+      3.92105,
+      3.81163,
+      null,
+      3.59273,
+      null,
+      null,
+      null,
+      null,
+      3.04549
     ],
     "tablet": {
       "bottom": -0.01265,
@@ -27,14 +41,28 @@
     "reverseX": true,
     "type": "Alternative",
     "area": [
-      11192,
-      16938,
-      22683
+      11192.45005,
+      16937.79469,
+      22683.13933,
+      null,
+      34173.82862,
+      null,
+      null,
+      null,
+      null,
+      62900.55185
     ],
     "litres": [
-      3.9956,
-      3.8862,
-      3.7768
+      3.99558,
+      3.88617,
+      3.77675,
+      null,
+      3.55785,
+      null,
+      null,
+      null,
+      null,
+      3.01061
     ],
     "tablet": {
       "bottom": -0.158,
