@@ -39,7 +39,7 @@ jobs:
     timeout-minutes: 22
     strategy:
       fail-fast: false
-      max-parallel: 12
+      max-parallel: 10
       matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
@@ -49,20 +49,22 @@ jobs:
         with:
           ref: fields
           path: archive
+      - name: Transport dependencies
+        run: python3 -m pip install numpy scipy pyamg
       - name: Solve passive scalar
         env:
           CASES: ${{ matrix.cases }}
           GH_TOKEN: ${{ github.token }}
-          MKL_NUM_THREADS: '3'
           OPENBLAS_NUM_THREADS: '1'
           OMP_NUM_THREADS: '3'
         run: |
-          python3 -m pip install -q pypardiso scipy
+          failures=0
           for id in $CASES; do
-            python3 tools/chlorine.py "archive/$id"
+            python3 tools/chlorine.py "archive/$id" || { failures=1; continue; }
             mkdir -p "out/$id"
             cp "archive/$id/"{transport.npz,chlorine.bin.gz,case.json} "out/$id/"
           done
+          exit $failures
       - uses: actions/upload-artifact@v4
         if: always()
         with:

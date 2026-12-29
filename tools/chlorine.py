@@ -3,16 +3,17 @@ from pathlib import Path
 import gzip,json,sys,os,subprocess,tempfile
 import numpy as np
 from scipy.sparse import csr_matrix,diags
-from pypardiso import spsolve
+from transport_solver import spsolve
 
 def inputs(folder,c):
     path=folder/'transport.npz'
     if not path.exists():
         # One-time migration of the original laminar cases, before face flux archiving.
         assert c.get('model','laminar')=='laminar'
+        print('Reading archived phi',folder.name,flush=True)
         with tempfile.TemporaryDirectory() as tmp:
             subprocess.run(['gh','run','download',str(c['run']),'--repo',os.environ['GITHUB_REPOSITORY'],
-                            '--name','foam-'+folder.name,'--dir',tmp],check=True)
+                            '--name','foam-'+folder.name,'--dir',tmp],check=True,timeout=100)
             fn=next(Path(tmp).glob('**/'+str(c['iteration'])+'/phi'))
             raw=fn.read_text().split('internalField',1)[1].split(';',1)[0]
             phi=np.fromstring(raw.split('(',1)[1].split(')',1)[0],sep=' ')
@@ -78,7 +79,7 @@ def solve(folder):
     with gzip.open(folder/'chlorine.bin.gz','wb',compresslevel=5) as f:f.write(value.astype('<f4').tobytes())
     c['chlorine']=dict(unitRate=1,peak=float(value.max()),p98=float(np.percentile(value,98)),
       meanOutlet=float(qout@value/qout.sum()),recovery=balance,residual=residual,sourceCells=int(np.count_nonzero(weights)),
-      diffusivity=1e-9,ScT=.7,job=os.environ.get('GITHUB_RUN_ID','local'))
+      diffusivity=1e-9,ScT=.7,solver="AMG-LGMRES",job=os.environ.get('GITHUB_RUN_ID','local'))
     (folder/'case.json').write_text(json.dumps(c,allow_nan=False,indent=2))
 
 if __name__=='__main__':solve(Path(sys.argv[1]))

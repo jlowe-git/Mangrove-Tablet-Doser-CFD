@@ -14,23 +14,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Packages
         run: python3 -m pip install numpy scipy pyamg
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 52562105178
-          name: foam-sharp-3-1-2.4
-          path: native
       - name: Verify steady transport using archived OpenFOAM faces
         env:
+          GH_TOKEN: ${{ github.token }}
           OPENBLAS_NUM_THREADS: 1
           OMP_NUM_THREADS: 1
         run: |
-          sed -i 's/from pypardiso import/from transport_solver import/' tools/chlorine.py
-          python3 - <<'PY'
-          import numpy as np,pathlib
-          p=next(pathlib.Path('native').glob('**/240/phi'))
-          raw=p.read_text().split('internalField',1)[1].split(';',1)[0]
-          phi=np.fromstring(raw.split('(',1)[1].split(')',1)[0],sep=' ')
-          np.savez_compressed('results/sharp-3-1-2.4/transport.npz',phi=phi,nut=np.zeros(1))
-          PY
           python3 tools/chlorine.py results/sharp-3-1-2.4
