@@ -98,21 +98,7 @@ def mesh(w,lo,d,meta):
     np.savez('grid.npz',ijk=xyz,origin=lo+d/2,step=d,**ports)
     return len(ports['feed'])*d[1]*d[2]
 
-if __name__=='__main__':
-    project,count,flow,pitch=sys.argv[1:]
-    q=float(flow)/60000
-    with zipfile.ZipFile(f'../../cad/{project}.zip') as z:
-        stl=z.read(f'water-{int(count)}.stl')
-        ref=next(x for x in json.loads(z.read('checks.json')) if x['tablets']==int(count))
-    tri=np.fromstring(' '.join(re.findall(r'vertex\s+([^\r\n]+)',stl.decode())),sep=' ').reshape(-1,3,3)
-    water,lo,d=raster(tri,float(pitch)*.001)
-    volume=float(water.sum()*np.prod(d)*1000)
-    print('Grid',water.shape,water.sum(),'volume L',volume,'CAD L',ref['stl_L'])
-    assert abs(volume/ref['stl_L']-1)<.05
-    meta=next(x for x in json.loads(Path('../../projects.json').read_text()) if x['id']==project)
-    area=mesh(water,lo,d,meta)
-    print('Inlet area mm2',area*1e6)
-    assert abs(area*1e6/ref['patch_mm2']['feed']-1)<.12
+def configure(q,area,meta,ref,project,count,flow,pitch,volume,stl):
     path=Path('0/U')
     path.write_text(path.read_text().replace('FLOW',str(q)).replace('SPEED',str((-1 if meta.get("reverseX") else 1)*q/area)))
     diameter=(4e-6*ref['patch_mm2']['feed']/np.pi)**.5
@@ -139,3 +125,20 @@ boundaryField
 }}
 """)
     Path('meta.json').write_text(json.dumps(dict(direction="top-down" if meta.get("reverseX") else "forward",model=model,project=project,count=int(count),flow=float(flow),pitch=float(pitch),volume=volume,reference=ref['stl_L'],area=ref['patch_mm2']['tablet'],re=q*4/(np.pi*(4e-6*ref['patch_mm2']['feed']/np.pi)**.5*1e-6),geometry=hashlib.sha256(stl).hexdigest())))
+
+if __name__=='__main__':
+    project,count,flow,pitch=sys.argv[1:]
+    q=float(flow)/60000
+    with zipfile.ZipFile(f'../../cad/{project}.zip') as z:
+        stl=z.read(f'water-{int(count)}.stl')
+        ref=next(x for x in json.loads(z.read('checks.json')) if x['tablets']==int(count))
+    tri=np.fromstring(' '.join(re.findall(r'vertex\s+([^\r\n]+)',stl.decode())),sep=' ').reshape(-1,3,3)
+    water,lo,d=raster(tri,float(pitch)*.001)
+    volume=float(water.sum()*np.prod(d)*1000)
+    print('Grid',water.shape,water.sum(),'volume L',volume,'CAD L',ref['stl_L'])
+    assert abs(volume/ref['stl_L']-1)<.05
+    meta=next(x for x in json.loads(Path('../../projects.json').read_text()) if x['id']==project)
+    area=mesh(water,lo,d,meta)
+    print('Inlet area mm2',area*1e6)
+    assert abs(area*1e6/ref['patch_mm2']['feed']-1)<.12
+    configure(q,area,meta,ref,project,count,flow,pitch,volume,stl)

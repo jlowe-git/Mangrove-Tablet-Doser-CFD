@@ -81,6 +81,19 @@ def solve(folder):
     c['chlorine']=dict(unitRate=1,peak=float(value.max()),p98=float(np.percentile(value,98)),
       meanOutlet=float(qout@value/qout.sum()),recovery=balance,residual=residual,sourceCells=int(np.count_nonzero(weights)),
       diffusivity=1e-9,ScT=.7,solver="AMG-LGMRES",job=os.environ.get('GITHUB_RUN_ID','local'))
+    if 'pump' in c:
+        def cut(X,upper):
+            sel=(axis==0)&(xyz[a,0]<=X)&(xyz[b,0]>X)
+            sel&=(xyz[a,2]>-.36) if upper else (xyz[a,2]<-.36)
+            return float(phi[sel].sum()*60000)
+        q1=cut(-.31,True)
+        q2=cut(.31,True)
+        main=cut(.31,False)
+        print('Branch in/out and main',q1,q2,main)
+        avg=c['chlorine']['meanOutlet']
+        cv=float(np.sqrt(qout@(value-avg)**2/qout.sum())/avg)
+        c.update(branch=q2,branchIn=q1,main=main,outletCV=cv,splitMismatch=abs(main+q2-c['qi'])/c['qi'])
+        assert abs(q2+main-c['qi'])<.01*c['qi']
     (folder/'case.json').write_text(json.dumps(c,allow_nan=False,indent=2))
 
 if __name__=='__main__':solve(Path(sys.argv[1]))
