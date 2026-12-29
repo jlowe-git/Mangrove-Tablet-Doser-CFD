@@ -23,7 +23,8 @@
   {
     "id": "z",
     "name": "Evidence Action · Z",
-    "note": "Lower elbow, vertical cartridge and upper tee",
+    "note": "Upper tee inlet → lower elbow outlet",
+    "reverseX": true,
     "type": "Alternative",
     "area": [
       11192,

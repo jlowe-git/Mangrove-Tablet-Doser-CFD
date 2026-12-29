@@ -55,6 +55,7 @@ def solve(folder):
     net=np.bincount(a,phi,n)-np.bincount(b,phi,n)
     feed=ijk[:,0]==0
     outlet=ijk[:,0]==ijk[:,0].max()
+    if c.get('direction')=='top-down':feed,outlet=outlet,feed
     if proj.get('sameSide'):
         outlet=feed&(xyz[:,2]<proj['splitZ'])
         feed=feed&~outlet

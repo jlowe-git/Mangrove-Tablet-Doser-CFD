@@ -1,0 +1,99 @@
+name: Pipe study
+on:
+  push:
+    branches: [pipe-study]
+    paths: [study.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      jobs: ${{ steps.matrix.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: matrix
+        run: |
+          echo "jobs=$(jq -c . study.json)" >> "$GITHUB_OUTPUT"
+          pip install cadquery
+          python tools/stacks.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: domains
+          path: |
+            projects.json
+            cad/sharp.zip
+            cad/z.zip
+  cfd:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        args: ${{ fromJSON(needs.prepare.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            case
+            tools
+      - uses: actions/download-artifact@v4
+        with:
+          name: domains
+      - name: OpenFOAM
+        run: |
+          bash tools/install.sh
+          pip install numpy scipy pyamg
+      - name: Hydraulics and transport
+        env:
+          ARGS: ${{ matrix.args }}
+          OPENBLAS_NUM_THREADS: 1
+          OMP_NUM_THREADS: 3
+        run: |
+          if [[ "$ARGS" == line* ]]; then
+            bash tools/line.sh $ARGS
+          else
+            bash tools/run.sh $ARGS
+            python tools/chlorine.py out/*
+            mkdir results
+            cp -R out/* results/
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: data-${{ strategy.job-index }}
+          path: |
+            results/
+            pipe/
+            cad/line-*
+          retention-days: 5
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: error-${{ strategy.job-index }}
+          path: work/*/log.*
+  archive:
+    needs: [prepare,cfd]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: domains
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: data-*
+          merge-multiple: true
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f cad projects.json results
+          if test -d pipe; then git add -f pipe; fi
+          git commit -m "Save OpenFOAM fields and CAD from $GITHUB_RUN_ID"
+          git push origin HEAD:refs/heads/data-$GITHUB_RUN_ID
+          git rev-parse HEAD 'HEAD^{tree}'
+          git ls-tree HEAD cad results pipe

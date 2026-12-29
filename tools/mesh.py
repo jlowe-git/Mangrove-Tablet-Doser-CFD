@@ -70,7 +70,7 @@ def mesh(w,lo,d,meta):
                     patches['feed'].append(rows(end&upper))
                     patches['exitPort'].append(rows(end&~upper))
                 elif same: end[:]=False
-                else: patches['feed' if sign<0 else 'exitPort'].append(rows(end))
+                else: patches['feed' if (sign<0)!=meta.get('reverseX',False) else 'exitPort'].append(rows(end))
             patches['walls'].append(rows((nb<0)&(~end if a==0 else True)))
     f=np.vstack(inner)
     f=f[np.lexsort((f[:,1],f[:,0]))]
@@ -114,7 +114,7 @@ if __name__=='__main__':
     print('Inlet area mm2',area*1e6)
     assert abs(area*1e6/ref['patch_mm2']['feed']-1)<.12
     path=Path('0/U')
-    path.write_text(path.read_text().replace('FLOW',str(q)).replace('SPEED',str(q/area)))
+    path.write_text(path.read_text().replace('FLOW',str(q)).replace('SPEED',str((-1 if meta.get("reverseX") else 1)*q/area)))
     diameter=(4e-6*ref['patch_mm2']['feed']/np.pi)**.5
     re_in=q*4/(np.pi*diameter*1e-6)
     model='laminar'
@@ -138,4 +138,4 @@ boundaryField
     walls {{ type {wall}; value uniform {value}; }}
 }}
 """)
-    Path('meta.json').write_text(json.dumps(dict(model=model,project=project,count=int(count),flow=float(flow),pitch=float(pitch),volume=volume,reference=ref['stl_L'],area=ref['patch_mm2']['tablet'],re=q*4/(np.pi*(4e-6*ref['patch_mm2']['feed']/np.pi)**.5*1e-6),geometry=hashlib.sha256(stl).hexdigest())))
+    Path('meta.json').write_text(json.dumps(dict(direction="top-down" if meta.get("reverseX") else "forward",model=model,project=project,count=int(count),flow=float(flow),pitch=float(pitch),volume=volume,reference=ref['stl_L'],area=ref['patch_mm2']['tablet'],re=q*4/(np.pi*(4e-6*ref['patch_mm2']['feed']/np.pi)**.5*1e-6),geometry=hashlib.sha256(stl).hexdigest())))

@@ -12,7 +12,7 @@ for block in data.get("groups",[data]):
     for i in ids:
         assert i in catalog and re.fullmatch('[a-z][a-z0-9_]*',i)
         for n in load('tablets'):
-            assert type(n) is int and 1<=n<=3
+            assert type(n) is int and n in (1,2,3,5,10)
             if n>len(catalog[i]['area']):
                 if block['project']=='all':continue
                 raise ValueError("Unsupported tablet count")
