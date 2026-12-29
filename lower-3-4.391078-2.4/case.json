@@ -44,5 +44,18 @@
     "omega": 0.0001688797884
   },
   "run": "52568868008",
-  "commit": "cf09a8b26766939be19afbe7ba62d660a1bf1bbe"
+  "commit": "cf09a8b26766939be19afbe7ba62d660a1bf1bbe",
+  "chlorine": {
+    "unitRate": 1,
+    "peak": 1.9605673311515923,
+    "p98": 0.42348451949085647,
+    "meanOutlet": 0.22773424662517533,
+    "recovery": 0.9999999999905004,
+    "residual": 8.524100778439944e-11,
+    "sourceCells": 4416,
+    "diffusivity": 1e-09,
+    "ScT": 0.7,
+    "solver": "AMG-LGMRES",
+    "job": "52571004515"
+  }
 }
