@@ -1,0 +1,25 @@
+name: Check OpenFOAM 14
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/install.sh']
+permissions:
+  contents: read
+jobs:
+  tutorial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install and check the solver
+        run: bash tools/install.sh
+      - name: Verify the tutorial
+        run: |
+          . /opt/openfoam14/etc/bashrc
+          cp -r "$FOAM_TUTORIALS/incompressibleFluid/pitzDailySteady" /tmp/test
+          cd /tmp/test
+          blockMesh
+          checkMesh
+          foamRun > log
+          tail -20 log
