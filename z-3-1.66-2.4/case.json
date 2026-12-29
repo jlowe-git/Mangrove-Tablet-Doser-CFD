@@ -41,5 +41,18 @@
     "Uz": 0.001369223843
   },
   "run": "52562105178",
-  "commit": "e12a5df59aa0af59bbc616f1e230b3850cf13644"
+  "commit": "e12a5df59aa0af59bbc616f1e230b3850cf13644",
+  "chlorine": {
+    "unitRate": 1,
+    "peak": 13.258171700297066,
+    "p98": 4.0235024593540984,
+    "meanOutlet": 0.6024078234936961,
+    "recovery": 0.9999999998266026,
+    "residual": 6.322104755857269e-10,
+    "sourceCells": 3701,
+    "diffusivity": 1e-09,
+    "ScT": 0.7,
+    "solver": "AMG-LGMRES",
+    "job": "52570479894"
+  }
 }
