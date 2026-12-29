@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ['tools/chlorine.py']
   workflow_run:
-    workflows: ['Run doser CFD']
+    workflows: ['Run doser CFD', 'Recover doser outputs']
     branches: [main]
     types: [completed]
 permissions:
@@ -13,6 +13,7 @@ permissions:
   actions: read
 jobs:
   select:
+    if: github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.ids.outputs.matrix }}

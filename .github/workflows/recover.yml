@@ -1,0 +1,46 @@
+name: Recover doser outputs
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/recover.yml']
+jobs:
+  recover:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    concurrency: store-fields
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52568868008
+          pattern: field-*
+          merge-multiple: true
+          path: /tmp/fields
+      - name: Archive accepted results
+        run: |
+          test -n "$(find /tmp/fields -name case.json -print -quit)"
+          if git show-ref --verify --quiet refs/remotes/origin/fields; then
+            git switch --track origin/fields
+          else
+            git switch --orphan fields
+          fi
+          cp -R /tmp/fields/. .
+          python3 - <<'PY'
+          import json, pathlib
+          paths=sorted(pathlib.Path('.').glob('*/case.json'))
+          assert paths
+          cases=[dict(json.loads(p.read_text()),id=p.parent.name) for p in paths]
+          pathlib.Path('index.json').write_text(json.dumps(cases,indent=2))
+          print('Archived',len(cases),'runs')
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .
+          git commit -m "Archive CFD fields from run $GITHUB_RUN_ID"
+          git push origin fields
+          git rev-parse HEAD HEAD^{tree}

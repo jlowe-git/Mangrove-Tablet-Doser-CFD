@@ -50,8 +50,9 @@ jobs:
             tools
             case
       - name: Install Foundation OpenFOAM
+        timeout-minutes: 5
         run: |
-          bash tools/install.sh > /tmp/setup.log 2>&1 || { tail -40 /tmp/setup.log; exit 1; }
+          bash tools/install.sh
           python3 -m pip install numpy scipy
       - name: Mesh, solve and extract
         env:
