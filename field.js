@@ -1,0 +1,140 @@
+const colors=['#315ee8','#2097fd','#26dac4','#d0e880','#ffad42','#fa554b']
+const palette=Array.from({length:256},(_,i)=>{
+  const t=i/255*(colors.length-1), a=Math.min(colors.length-2,Math.floor(t))
+  return 'rgb('+[1,3,5].map(k=>{
+    const c=j=>parseInt(colors[j].slice(k,k+2),16)
+    return Math.round(c(a)+(t-a)*(c(a+1)-c(a)))
+  }).join(',')+')'
+})
+const cache=new Map()
+async function readField(c){
+  if(cache.has(c.id))return cache.get(c.id)
+  const res=await asset(c.id+'/water.bin.gz')
+  const data=await res.arrayBuffer()
+  const buffer=new Uint8Array(data)[0]===31 && data.byteLength!==22*c.cells ?
+    await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():data
+  const n=c.cells
+  if(buffer.byteLength!==22*n)throw Error('Unexpected field size')
+  const ijk=new Uint16Array(buffer,0,n*3)
+  const f=new Float32Array(buffer.slice(6*n)), speed=new Float32Array(n)
+  const dims=[0,0,0]
+  for(let i=0;i<3*n;i++)dims[i%3]=Math.max(dims[i%3],ijk[i]+1)
+  const [nx,ny,nz]=dims, sy=nz+2,sx=sy*(ny+2)
+  const table=new Int32Array(sx*(nx+2))
+  const key=(x,y,z)=>(x+1)*sx+(y+1)*sy+z+1
+  const pos=i=>[ijk[i*3],ijk[i*3+1],ijk[i*3+2]]
+  let min=0
+  for(let i=0;i<n;i++){
+    table[key(...pos(i))]=i+1
+    const j=n+3*i
+    speed[i]=Math.hypot(f[j],f[j+1],f[j+2])
+    if(f[i]<f[min])min=i
+  }
+  const surface=[],half=[],plane=[],seeds=[]
+  const mid=Math.floor(ny/2)
+  for(let i=0;i<n;i++){
+    const [x,y,z]=pos(i), k=key(x,y,z)
+    const wall=!table[k-1]||!table[k+1]||!table[k-sy]||!table[k+sy]||!table[k-sx]||!table[k+sx]
+    if(wall)surface.push(i)
+    if(y===mid)plane.push(i)
+    if((wall&&y>mid)||y===mid)half.push(i)
+    if((x===0||i%1751===0)&&speed[i]>c.vmax*.008)seeds.push(i)
+  }
+  // Geometry follows U. Tracer animation uses normalized distance, not elapsed time.
+  const paths=[]
+  for(const seed of seeds){
+    const r=pos(seed), line=[]
+    for(let j=0;j<650;j++){
+      let i=table[key(...r.map(Math.round))]-1
+      if(!(i>=0)||speed[i]<c.vmax*.001)break
+      line.push(r.slice())
+      for(let a=0;a<3;a++)r[a]+=.66*f[n+i*3+a]/speed[i]*c.step[0]/c.step[a]
+    }
+    if(line.length>10)paths.push(line)
+  }
+  const result={dims,pos,min,surface,half,plane,paths,f,speed}
+  if(cache.size>=3)cache.delete(cache.keys().next().value)
+  cache.set(c.id,result)
+  return result
+}
+function attach(canvas,c,g,view,repaint){
+  const ctx=canvas.getContext('2d'), box=canvas.parentElement
+  const base=document.createElement('canvas'), b=base.getContext('2d')
+  const tip=box.querySelector('.tip')
+  let tracks=[],pick=[],map,r,w,h,drag=null,last=0,raf
+  function render(){
+    w=canvas.clientWidth; h=canvas.clientHeight
+    if(!w||!h)return
+    r=Math.min(2,devicePixelRatio||1)
+    canvas.width=base.width=Math.round(w*r);canvas.height=base.height=Math.round(h*r)
+    b.scale(r,r)
+    const {dims,pos,min,f,speed}=g, {az,el,zoom,mode,field,lo,hi}=view
+    const [cx,sx,cy,sy]=[Math.cos(az),Math.sin(az),Math.cos(el),Math.sin(el)]
+    const scale=Math.min((w-62)/(dims[0]*c.step[0]),(h-98)/(dims[2]*c.step[2]))*zoom
+    const side=scale*Math.max(...c.step)
+    map=([i,j,k])=>{
+      const x=(i-(dims[0]-1)/2)*c.step[0]*scale,y=(j-(dims[1]-1)/2)*c.step[1]*scale,z=(k-(dims[2]-1)/2)*c.step[2]*scale
+      const depth=y*cx-x*sx
+      return [w/2+view.panX+x*cx+y*sx,h/2+view.panY-z*cy-depth*sy,depth*cy-z*sy]
+    }
+    pick=g[mode].map(i=>[...map(pos(i)),i]).sort((a,b)=>b[2]-a[2])
+    const d=Math.max(1.1,side*1.32)
+    for(const [x,y,,i] of pick){
+      const v=field==='p'?f[i]:speed[i]
+      b.fillStyle=palette[Math.round(255*Math.min(1,Math.max(0,(v-lo)/Math.max(1e-12,hi-lo))))]
+      b.fillRect(x-d/2,y-d/2,d,d)
+    }
+    tracks=g.paths.map(l=>l.map(map))
+    if(view.mark&&field==='p'){
+      const [x,y]=map(pos(min))
+      const dx=x>w/2?-1:1,dy=y>h/2?-1:1
+      b.beginPath();b.arc(x,y,6,0,Math.PI*2)
+      b.lineWidth=1.6;b.strokeStyle='#fff';b.stroke()
+      b.beginPath();b.moveTo(x,y);b.lineTo(x+dx*28,y+dy*36);b.lineTo(x+dx*56,y+dy*36);b.stroke()
+      b.fillStyle='#fff';b.font='bold 12px system-ui';b.textAlign=dx<0?'right':'left'
+      b.fillText('MIN  '+fmt(c.low)+' Pa',x+dx*32,y+dy*36-6)
+    }
+    draw(performance.now())
+  }
+  function draw(t){
+    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(base,0,0)
+    if(!view.traces)return
+    ctx.scale(r,r);ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=1.35;ctx.lineCap='round';ctx.beginPath()
+    tracks.forEach((l,i)=>{
+      for(let j=Math.floor((t*.044+i*17)%44);j<l.length;j+=44){
+        ctx.moveTo(...l[j].slice(0,2))
+        for(let k=j+1;k<Math.min(j+6,l.length);k++)ctx.lineTo(l[k][0],l[k][1])
+      }
+    })
+    ctx.stroke()
+  }
+  function animate(t){
+    if(view.traces&&t-last>36&&!document.hidden){draw(t);last=t}
+    raf=requestAnimationFrame(animate)
+  }
+  function probe(e){
+    const x=e.offsetX,y=e.offsetY,limit=Math.max(6,view.zoom*3)
+    for(let j=pick.length-1;j>=0;j--){
+      const a=pick[j],i=a[3]
+      if(Math.abs(x-a[0])>limit||Math.abs(y-a[1])>limit)continue
+      tip.style.left=Math.max(5,Math.min(w-204,x+14))+'px'
+      tip.style.top=Math.max(8,y-70)+'px'
+      tip.textContent=fmt(g.f[i])+' Pa  ·  '+fmt(g.speed[i])+' m/s\n'+g.pos(i).map((v,k)=>((c.origin[k]+v*c.step[k])*1000).toFixed(1)).join(', ')+' mm'
+      tip.hidden=false;return
+    }
+    tip.hidden=true
+  }
+  canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);tip.hidden=true}
+  canvas.onpointerup=canvas.onpointercancel=()=>drag=null
+  canvas.onpointerleave=()=>tip.hidden=true
+  canvas.onpointermove=e=>{
+    if(!drag){probe(e);return}
+    const dx=e.clientX-drag[0],dy=e.clientY-drag[1]
+    if(e.shiftKey||view.pan){view.panX+=dx;view.panY+=dy}
+    else {view.az+=dx/135;view.el=Math.min(1.54,Math.max(-1.54,view.el+dy/135))}
+    drag=[e.clientX,e.clientY];repaint()
+  }
+  canvas.onwheel=e=>{e.preventDefault();view.zoom=Math.max(.4,Math.min(9,view.zoom*Math.exp(-e.deltaY*.001)));repaint()}
+  const watch=new ResizeObserver(render);watch.observe(canvas);render();animate(0)
+  return {render,stop(){watch.disconnect();cancelAnimationFrame(raf)}}
+}
