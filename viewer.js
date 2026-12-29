@@ -23,8 +23,8 @@ async function asset(path){
   throw Error('Could not load '+path)
 }
 function setHash(hash){
-  if(location.hash==='#'+hash)route()
-  else location.hash=hash
+  if(location.hash!=='#'+hash)history.pushState(null,'','#'+hash)
+  route()
 }
 function openCase(c,b){
   setHash('3d/'+c.id+(b?'/'+b.id:'')+'?field='+view.field+'&mode='+view.mode+'&source='+view.source+'&span='+view.span+'&rate='+view.rate)

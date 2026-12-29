@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ['tools/chlorine.py']
   workflow_run:
-    workflows: ['Run doser CFD', 'Recover doser outputs']
+    workflows: ['Run doser CFD']
     branches: [main]
     types: [completed]
 permissions:
