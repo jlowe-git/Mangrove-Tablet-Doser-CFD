@@ -20,6 +20,10 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           for id in $(jq -r '.cad,.chambers[],.loops[]' bundle.json); do
             [[ $id =~ ^[0-9]+$ ]]
+            for attempt in {1..45}; do
+              git ls-remote --exit-code --heads origin "data-$id" && break
+              sleep 15
+            done
             git fetch --depth=1 origin refs/heads/data-$id:refs/remotes/origin/data-$id
           done
           git restore --source="origin/data-$(jq -r .cad bundle.json)" --worktree cad projects.json
@@ -33,7 +37,8 @@ jobs:
           done
       - name: Package cutaways and diagnostics
         run: |
-          pip install numpy vtk
+          export OPENBLAS_NUM_THREADS=1
+          pip install numpy vtk scipy
           python tools/package_study.py $(jq -r '.loops[]|"/tmp/run"+tostring' bundle.json)
           python tools/check_fields.py results
           python tools/check_vtk.py

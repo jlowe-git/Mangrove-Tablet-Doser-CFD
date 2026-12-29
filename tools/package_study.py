@@ -2,6 +2,7 @@
 import csv,json,sys,shutil,os
 from pathlib import Path
 from cutaway import section
+from mixing import extension
 import numpy as np
 def dump(path,obj):
     Path(path).write_text(json.dumps(obj,allow_nan=False,indent=2)+'\n')
@@ -52,10 +53,13 @@ for key,folder in sorted(cases.items()):
     dest.mkdir(exist_ok=True,parents=True)
     for name in ('section.gz','paraview.zip','case.json'):
         shutil.copy2(folder/name,dest/name)
-    index.append(dict(c,id=key))
+    mix=extension(folder,c)
+    index.append(dict(c,id=key,mix=mix))
     summary.append(dict(project=c['project'],tablets=c['count'],pump_m3_h=c['pump'],control_close_pct=c['control'],
       isolation_close_pct=c['isolation'],in_L_min=c['qi'],branch_in_L_min=c['branchIn'],branch_out_L_min=c['branch'],
       main_between_tees_L_min=c['main'],out_L_min=c['qo'],bypass_pct=100*c['branch']/c['qi'],outlet_CV_pct=c['outletCV']*100,
+      est_CV_pct_5m=100*mix['cvAt5'] if mix else None,est_CV_pct_10m=100*mix['cvAt10'] if mix else None,
+      est_metres_to_5pct_CV=mix['distance'] if mix else None,
       inlet_Pa=c['dp'],low_Pa=c['low'],peak_m_s=c['vmax'],area_mm2=c['area'],fixed75_mg_L=75*cl['meanOutlet'],
       Martin_flux_mg_L=.035*70906*60*c['area']*1e-6*cl['meanOutlet'],Martin_mean_mg_L=345*cl['meanOutlet'],
       cells=c['cells'],imbalance_pct=err,branch_error_pct=abs(c['branch']/c['branchIn']-1)*100,
