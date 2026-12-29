@@ -11,7 +11,7 @@ function scenario(s,law=s.law) {
     const b=q*s.split/100, x=b/1, fraction=initial?stock/initial:0
     let factor=law==='reference'?1:law==='sat'?x*(1+s.half)/(x+s.half):Math.pow(x,s.exponent)
     let area=law==='shrink'||law==='sat'?Math.pow(fraction,2/3):1
-    const target=s.rate*s.area/21796*area*(b>0?factor:s.idle/100)
+    const target=law==='total'?s.rate*(b>0?1:s.idle/100):s.rate*s.area/21796*area*(b>0?factor:s.idle/100)
     // Exact mixed-volume update at fixed one-minute source. Limit by inventory and solubility.
     const k=b/s.volume, a=Math.exp(-k), gain=k>0?-Math.expm1(-k)/k:1
     const release=Math.min(target,stock,Math.max(0,(s.limit*s.volume-pool*a)/gain))

@@ -17,13 +17,27 @@ def read(folder):
     assert np.isclose(np.linalg.norm(u,axis=1).max(),c['vmax'])
     return xyz,p,u
 
+def concentration(folder,rate):
+    """Cell mg/L as Cl2 for an imposed total release in mg/min."""
+    c=json.loads((folder/'case.json').read_text())
+    if not np.isfinite(rate) or rate<0:raise ValueError("Use nonnegative mg/min")
+    cl=np.frombuffer(gzip.decompress((folder/'chlorine.bin.gz').read_bytes()),dtype='<f4')
+    assert len(cl)==c['cells'] and np.isfinite(cl).all() and cl.min()>=0
+    assert np.isclose(cl.max(),c['chlorine']['peak']) and abs(c['chlorine']['recovery']-1)<.001
+    return cl*rate
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('folder',type=Path)
     parser.add_argument('--csv',type=Path)
+    parser.add_argument('--rate',type=float,help="Include added chlorine at this total source, mg/min")
     args=parser.parse_args()
     x,p,u=read(args.folder)
     print(len(p),'cells. Pressure range in Pa',p.min(),p.max())
     if args.csv:
-        np.savetxt(args.csv,np.column_stack([x,p,u]),delimiter=',',comments='',
-                   header='x_m,y_m,z_m,p_Pa,Ux_m_s,Uy_m_s,Uz_m_s',fmt='%.9g')
+        arrays=[x,p,u]
+        header='x_m,y_m,z_m,p_Pa,Ux_m_s,Uy_m_s,Uz_m_s'
+        if args.rate is not None:
+            arrays.append(concentration(args.folder,args.rate))
+            header+=',Cl2_added_mg_L'
+        np.savetxt(args.csv,np.column_stack(arrays),delimiter=',',comments='',header=header,fmt='%.9g')

@@ -8,6 +8,18 @@ const palette=Array.from({length:256},(_,i)=>{
 })
 const cache=new Map()
 async function readField(c){
+  const g=await hydraulic(c)
+  if(view.field==='cl'&&!g.cl){
+    if(!c.chlorine)throw Error('Chlorine transport pending. Refresh after the archive job.')
+    const res=await asset(c.id+'/chlorine.bin.gz?run='+c.chlorine.job)
+    let b=await res.arrayBuffer()
+    if(b.byteLength!==c.cells*4)b=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    if(b.byteLength!==c.cells*4)throw Error('Unexpected chlorine field size')
+    g.cl=new Float32Array(b)
+  }
+  return g
+}
+async function hydraulic(c){
   if(cache.has(c.id))return cache.get(c.id)
   const res=await asset(c.id+'/water.bin.gz?run='+c.run)
   const data=await res.arrayBuffer()
@@ -23,17 +35,13 @@ async function readField(c){
   const table=new Int32Array(sx*(nx+2))
   const key=(x,y,z)=>(x+1)*sx+(y+1)*sy+z+1
   const pos=i=>[ijk[i*3],ijk[i*3+1],ijk[i*3+2]]
-  const alt=new Float32Array(n)
-  let min=0,hmin=0,hmax=0
+  let min=0
   const meta=project(c.project)
   for(let i=0;i<n;i++){
     table[key(...pos(i))]=i+1
     const j=n+3*i
     speed[i]=Math.hypot(f[j],f[j+1],f[j+2])
     if(f[i]<f[min])min=i
-    alt[i]=f[i]+998.2*9.80665*(meta.outletZ-c.origin[2]-ijk[3*i+2]*c.step[2])
-    if(alt[i]<alt[hmin])hmin=i
-    if(alt[i]>alt[hmax])hmax=i
   }
   const surface=[],half=[],plane=[],seeds=[]
   const mid=Math.floor(ny/2)
@@ -43,7 +51,7 @@ async function readField(c){
     if(wall)surface.push(i)
     if(y===mid)plane.push(i)
     if((wall&&y>mid)||y===mid)half.push(i)
-    if(((x===0&&i%3===0)||i%2603===0)&&speed[i]>c.vmax*.008)seeds.push(i)
+    if(((x===0&&(!meta.sameSide||c.origin[2]+z*c.step[2]>meta.splitZ)&&i%3===0)||i%2603===0)&&speed[i]>c.vmax*.008)seeds.push(i)
   }
   // Geometry follows U. Tracer animation uses normalized distance, not elapsed time.
   const paths=[]
@@ -57,7 +65,7 @@ async function readField(c){
     }
     if(line.length>10)paths.push(line)
   }
-  const result={alt,hmin,hmax,dims,pos,min,surface,half,plane,paths,f,speed}
+  const result={dims,pos,min,surface,half,plane,paths,f,speed}
   if(cache.size>=3)cache.delete(cache.keys().next().value)
   cache.set(c.id,result)
   return result
@@ -82,10 +90,11 @@ function attach(canvas,c,g,view,repaint){
       const depth=y*cx-x*sx
       return [w/2+view.panX+x*cx+y*sx,h/2+view.panY-z*cy-depth*sy,depth*cy-z*sy]
     }
+    const rate=release(c)
     pick=g[mode].map(i=>[...map(pos(i)),i]).sort((a,b)=>b[2]-a[2])
     const d=Math.max(1.1,side*1.32)
     for(const [x,y,,i] of pick){
-      const v=field==='p'?f[i]:field==='head'?g.alt[i]:speed[i]
+      const v=field==='p'?f[i]:field==='cl'?g.cl[i]*rate:speed[i]
       b.fillStyle=palette[Math.round(255*Math.min(1,Math.max(0,(v-lo)/Math.max(1e-12,hi-lo))))]
       b.fillRect(x-d/2,y-d/2,d,d)
     }
@@ -103,14 +112,14 @@ function attach(canvas,c,g,view,repaint){
         b.closePath();b.fillStyle='#263949';b.fill();b.strokeStyle='#c7d3df';b.lineWidth=1;b.stroke()
       }
     }
-    if(view.mark&&field!=='u'){
-      const [x,y]=map(pos(field==='head'?g.hmin:min))
+    if(view.mark&&field==='p'){
+      const [x,y]=map(pos(min))
       const dx=x+155<w?1:-1,dy=y>h/2?-1:1
       b.beginPath();b.arc(x,y,6,0,Math.PI*2)
       b.lineWidth=1.6;b.strokeStyle='#fff';b.stroke()
       b.beginPath();b.moveTo(x,y);b.lineTo(x+dx*28,y+dy*36);b.lineTo(x+dx*56,y+dy*36);b.stroke()
       b.fillStyle='#fff';b.font='bold 12px system-ui';b.textAlign=dx<0?'right':'left'
-      const label='MIN  '+fmt(field==='head'?g.alt[g.hmin]:c.low)+' Pa'
+      const label='MIN  '+fmt(c.low)+' Pa'
       const len=b.measureText(label).width
       b.fillStyle='#081a2fe8';b.fillRect(x+dx*32-(dx<0?len:0)-4,y+dy*36-22,len+8,20)
       b.fillStyle='white';b.fillText(label,x+dx*32,y+dy*36-7)
@@ -148,13 +157,13 @@ function attach(canvas,c,g,view,repaint){
     raf=requestAnimationFrame(animate)
   }
   function probe(e){
-    const x=e.offsetX,y=e.offsetY,limit=Math.max(6,view.zoom*3)
+    const x=e.offsetX,y=e.offsetY,limit=Math.max(1.5,view.zoom*2)
     for(let j=pick.length-1;j>=0;j--){
       const a=pick[j],i=a[3]
       if(Math.abs(x-a[0])>limit||Math.abs(y-a[1])>limit)continue
       tip.style.left=Math.max(5,Math.min(w-204,x+14))+'px'
-      tip.style.top=Math.max(8,y-70)+'px'
-      tip.textContent=fmt(view.field==='head'?g.alt[i]:g.f[i])+' Pa  ·  '+fmt(g.speed[i])+' m/s\n'+g.pos(i).map((v,k)=>((c.origin[k]+v*c.step[k])*1000).toFixed(1)).join(', ')+' mm'
+      tip.style.top=Math.max(8,y-84)+'px'
+      tip.textContent=(view.field==='cl'&&g.cl?fmt(g.cl[i]*release(c),4)+' mg/L as Cl₂\n':'')+fmt(g.f[i])+' Pa  ·  '+fmt(g.speed[i])+' m/s\n'+g.pos(i).map((v,k)=>((c.origin[k]+v*c.step[k])*1000).toFixed(1)).join(', ')+' mm'
       tip.hidden=false;return
     }
     tip.hidden=true

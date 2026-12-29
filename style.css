@@ -111,3 +111,14 @@ button:disabled{opacity:.45;cursor:default}
 .sweep svg{width:100%;fill:#49616f;font-size:14px}
 .sweep circle:hover{stroke:#102e42;stroke-width:3}
 @media(max-width:780px){.sweep{grid-template-columns:1fr;gap:4px;padding:10px}.sweep b{display:inline-block;margin-right:6px}.sweep svg{font-size:21px}}
+
+.chem{display:flex;align-items:center;gap:18px;background:#edf7f6;padding:12px 18px;flex-wrap:wrap}
+.chem p{flex:1 1 225px;margin:0}.chem input{width:120px}
+.context{font-size:13px;padding:12px 18px;background:#f3f8fc;color:#365366}
+.thesis{margin-top:18px}.thesis table{margin:12px 0}
+.chem label,.context a{font-size:13px}
+.split .selects{grid-template-columns:minmax(0,1.35fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1.2fr)}
+.scroll th:first-child,.scroll td:first-child{position:sticky;left:0;z-index:1;max-width:240px;white-space:normal;background:#f7fafb}
+td .review{font-size:10px;margin-top:3px}
+@media(max-width:1340px){.split .selects{grid-template-columns:1.3fr 1fr}}
+@media(max-width:780px){.scroll th:first-child,.scroll td:first-child{max-width:135px}.selects,.split .selects{grid-template-columns:1fr 1fr}.chem{gap:10px}.chem label{width:100%}.tip{font-size:11px}}

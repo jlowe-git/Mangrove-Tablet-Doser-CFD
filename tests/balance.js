@@ -3,7 +3,7 @@ const scenario=new Function(fs.readFileSync("kinetics.js","utf8")+"\nreturn scen
 const assert=require("node:assert/strict")
 const defaults={flow:150,hours:24,split:1,grams:200,percent:65,count:3,area:21796,volume:3.812,rate:75,half:.5,exponent:.65,idle:0,limit:500,contact:30,decay:.1,demand:.2,inlet:0,custom:Array.from({length:24},(_,i)=>i%2===0?0:150)}
 let checks=0
-for(const law of ['reference','sat','power','shrink']){
+for(const law of ['reference','sat','power','shrink','total']){
   for(const profile of ['solar','cloud','steady','cycle','custom']){
     for(const override of [{},{idle:10},{split:0},{grams:1,rate:700},{flow:0},{limit:1},{percent:0}]){
       const cfg={...defaults,profile,law,...override}
@@ -23,3 +23,12 @@ for(const law of ['reference','sat','power','shrink']){
 const steady=scenario({...defaults,profile:'steady',law:'reference'})
 assert(Math.abs(steady.rows.at(-1).dose-.5)<1e-8)
 console.log('Mass balance and operating limits passed for',checks,'scenarios.')
+
+const martin=JSON.parse(fs.readFileSync("projects.json","utf8")).find(p=>p.id==="martin")
+for(const row of martin.table){
+  const t=scenario({...defaults,profile:'steady',law:'total',hours:7,grams:400,percent:65,count:1,area:martin.area[0],volume:martin.litres[0],split:100,rate:row.rate,flow:row.flow})
+  assert(Math.abs(t.rows.at(-1).dose-row.rate/row.flow)<1e-6)
+  assert(Math.abs(t.rows.at(-1).dose/row.mgL-1)<.005)
+  assert(Math.abs(t.initial-t.stock-row.rate*420)<1e-5)
+}
+console.log('Martin presets checked')

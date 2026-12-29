@@ -1,5 +1,5 @@
 """Regression checks for archived cell data and flow summaries."""
-from read_field import read
+from read_field import read,concentration
 from pathlib import Path
 import json,sys
 root=Path(sys.argv[1])
@@ -12,4 +12,5 @@ for c in cases:
     assert abs(c['qi']/c['flow']-1)<.01
     assert abs(c['volume']/c['reference']-1)<.05
     read(directory)
+    if 'chlorine' in c:concentration(directory,1.)
     print(c['id'],c['cells'])
