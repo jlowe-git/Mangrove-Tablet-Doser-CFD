@@ -3,18 +3,48 @@
     "id": "sharp",
     "name": "CTI-8 · Sharp",
     "note": "Square shoulders at the tee bushings",
-    "type": "Reference"
+    "type": "Reference",
+    "area": [
+      10306,
+      16051,
+      21796
+    ],
+    "litres": [
+      4.0305,
+      3.921,
+      3.8116
+    ]
   },
   {
     "id": "z",
     "name": "Evidence Action · Z",
     "note": "Lower elbow, vertical cartridge and upper tee",
-    "type": "Alternative"
+    "type": "Alternative",
+    "area": [
+      11192,
+      16938,
+      22683
+    ],
+    "litres": [
+      3.9956,
+      3.8862,
+      3.7768
+    ]
   },
   {
     "id": "tapered",
     "name": "CTI-8 · Tapered",
     "note": "Gradual transitions into the tee",
-    "type": "Experimental"
+    "type": "Experimental",
+    "area": [
+      10306,
+      16051,
+      21796
+    ],
+    "litres": [
+      4.1531,
+      4.0436,
+      3.9342
+    ]
   }
 ]
