@@ -1,0 +1,20 @@
+[
+  {
+    "id": "sharp",
+    "name": "CTI-8 · Sharp",
+    "note": "Square shoulders at the tee bushings",
+    "type": "Reference"
+  },
+  {
+    "id": "z",
+    "name": "Evidence Action · Z",
+    "note": "Lower elbow, vertical cartridge and upper tee",
+    "type": "Alternative"
+  },
+  {
+    "id": "tapered",
+    "name": "CTI-8 · Tapered",
+    "note": "Gradual transitions into the tee",
+    "type": "Experimental"
+  }
+]

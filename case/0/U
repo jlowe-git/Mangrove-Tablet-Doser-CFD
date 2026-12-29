@@ -1,0 +1,21 @@
+FoamFile
+{
+    version 2.0;
+    format ascii;
+    class volVectorField;
+    object U;
+}
+
+dimensions [0 1 -1 0 0 0 0];
+internalField uniform (0 0 0);
+boundaryField
+{
+    feed
+    {
+        type flowRateInletVelocity;
+        volumetricFlowRate FLOW;
+        value uniform (SPEED 0 0);
+    }
+    exitPort { type zeroGradient; }
+    walls { type noSlip; }
+}

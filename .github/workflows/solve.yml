@@ -1,0 +1,106 @@
+name: Run doser CFD
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Project ID from projects.json, or all
+        default: all
+        required: true
+      rates:
+        description: Bypass flows in L/min, JSON array
+        default: '[0.5,1,1.66]'
+        required: true
+      tablets:
+        description: Tablet counts, JSON array
+        default: '[3]'
+        required: true
+      pitch:
+        description: Nominal mesh pitch in mm
+        default: '2.4'
+        required: true
+  push:
+    branches: [main]
+    paths: ['batch.json']
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.expand.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: expand
+        env:
+          INPUT: ${{ toJSON(inputs) }}
+        run: python3 tools/plan.py >> "$GITHUB_OUTPUT"
+  solve:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Foundation OpenFOAM
+        run: |
+          bash tools/install.sh > /tmp/setup.log 2>&1 || { tail -40 /tmp/setup.log; exit 1; }
+          python3 -m pip install numpy scipy
+      - name: Mesh, solve and extract
+        env:
+          PROJECT: ${{ matrix.project }}
+          COUNT: ${{ matrix.count }}
+          Q: ${{ matrix.flow }}
+          H: ${{ matrix.pitch }}
+        run: bash tools/run.sh "$PROJECT" "$COUNT" "$Q" "$H"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: field-${{ strategy.job-index }}
+          path: out/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: foam-${{ matrix.project }}-${{ matrix.count }}-${{ matrix.flow }}-${{ matrix.pitch }}
+          path: work/
+          retention-days: 7
+  save:
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    needs: [plan,solve]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: store-fields
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: field-*
+          merge-multiple: true
+          path: /tmp/fields
+      - name: Archive accepted results
+        run: |
+          test -n "$(find /tmp/fields -name case.json -print -quit)"
+          if git show-ref --verify --quiet refs/remotes/origin/fields; then
+            git switch --track origin/fields
+          else
+            git switch --orphan fields
+          fi
+          cp -R /tmp/fields/. .
+          python3 - <<'PY'
+          import json, pathlib
+          paths=sorted(pathlib.Path('.').glob('*/case.json'))
+          assert paths
+          cases=[dict(json.loads(p.read_text()),id=p.parent.name) for p in paths]
+          pathlib.Path('index.json').write_text(json.dumps(cases,indent=2))
+          print('Archived',len(cases),'runs')
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .
+          git commit -m "Archive CFD fields from run $GITHUB_RUN_ID"
+          git push origin fields
+          git rev-parse HEAD HEAD^{tree}

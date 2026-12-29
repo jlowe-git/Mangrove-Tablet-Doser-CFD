@@ -1,0 +1,109 @@
+"""Cartesian finite-volume screening mesh for closed ASCII water STLs, in metres."""
+import numpy as np
+from pathlib import Path
+from scipy.ndimage import label
+import re, json, sys, zipfile, hashlib
+
+def write(name, cls, data, fmt=None):
+    path=Path("constant/polyMesh")/name
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with path.open("w") as f:
+        f.write(f'FoamFile\n{{\n version 2.0;\n format ascii;\n class {cls};\n object {name};\n}}\n{len(data)}\n(\n')
+        if fmt: np.savetxt(f,data,fmt=fmt)
+        else: f.write('\n'.join(data))
+        f.write('\n)\n')
+
+def raster(tri,h):
+    lo=tri.min((0,1))
+    hi=tri.max((0,1))
+    shape=np.round((hi-lo)/h).astype(int)
+    d=(hi-lo)/shape
+    origin=lo+d*[0.500031,0.500017,0.500019]
+    hits=np.zeros(shape+1,dtype=bool)
+    # Cast parallel Y rays, avoiding shared triangle edges and vertices.
+    for a,b,c in (tri-origin)/d:
+        u,v=b-a,c-a
+        det=u[0]*v[2]-u[2]*v[0]
+        if abs(det)<1e-11: continue
+        i,_,k=np.ceil(np.minimum(np.minimum(a,b),c)).astype(int)
+        j,_,l=np.floor(np.maximum(np.maximum(a,b),c)).astype(int)
+        if i>j or k>l: continue
+        x,z=np.mgrid[i:j+1,k:l+1]
+        s=((x-a[0])*v[2]-(z-a[2])*v[0])/det
+        t=((z-a[2])*u[0]-(x-a[0])*u[2])/det
+        keep=(s>=0)&(t>=0)&(s+t<=1)
+        y=np.ceil(a[1]+u[1]*s[keep]+v[1]*t[keep]).astype(int)
+        hits[x[keep],y,z[keep]] ^= True
+    water=np.bitwise_xor.accumulate(hits,axis=1)
+    assert not water[:,-1,:].any(),"Open surface or ambiguous ray. Adjust pitch."
+    cc,n=label(water[:-1,:-1,:-1])
+    counts=np.bincount(cc.ravel())[1:]
+    print('Connected volumes in cells',sorted(counts, reverse=True)[:8])
+    return cc==1+counts.argmax(),lo,d
+
+def mesh(w,lo,d):
+    xyz=np.argwhere(w).astype(np.int32)
+    cells=np.full(w.shape,-1,np.int32)
+    cells[w]=np.arange(len(xyz))
+    strides=np.array([(w.shape[1]+1)*(w.shape[2]+1),w.shape[2]+1,1])
+    corners=np.arange(np.prod(np.array(w.shape)+1),dtype=np.int32).reshape(np.array(w.shape)+1)
+    start=corners[tuple(xyz.T)]
+    inner=[]
+    patches={'feed':[],'exitPort':[],'walls':[]}
+    for a in range(3):
+        b,c=strides[(a+1)%3],strides[(a+2)%3]
+        offsets=np.array([0,b,b+c,c],np.int32)
+        for sign in [1,-1]:
+            nb=np.roll(cells,-sign,axis=a)[w]
+            end=xyz[:,a]==(w.shape[a]-1 if sign==1 else 0)
+            nb[end]=-1
+            off=offsets+strides[a] if sign==1 else offsets[::-1]
+            def rows(sel):
+                owner=np.flatnonzero(sel).astype(np.int32)
+                return np.column_stack([owner,nb[owner],start[owner,None]+off])
+            if sign==1: inner.append(rows(nb>=0))
+            if a==0: patches['feed' if sign<0 else 'exitPort'].append(rows(end))
+            patches['walls'].append(rows((nb<0)&(~end if a==0 else True)))
+    f=np.vstack(inner)
+    f=f[np.lexsort((f[:,1],f[:,0]))]
+    total=len(f)
+    write('neighbour','labelList',f[:,1],'%d')
+    arrays=[f]
+    meta=[]
+    ports={}
+    for name,parts in patches.items():
+        group=np.vstack(parts)
+        assert len(group)>0,name
+        arrays.append(group)
+        kind='wall' if name=='walls' else 'patch'
+        meta.append(f'{name}\n{{ type {kind}; nFaces {len(group)}; startFace {total}; }}')
+        total+=len(group)
+        if name!='walls': ports[name]=group[:,0]
+    allrows=np.vstack(arrays)
+    used=np.zeros(corners.size,bool)
+    used[allrows[:,2:]]=True
+    pts=np.column_stack(np.unravel_index(np.flatnonzero(used),corners.shape))
+    write('points','vectorField',lo+pts*d,'(%.11g %.11g %.11g)')
+    write('faces','faceList',(np.cumsum(used,dtype=np.int32)-1)[allrows[:,2:]],'4(%d %d %d %d)')
+    write('owner','labelList',allrows[:,0],'%d')
+    write('boundary','polyBoundaryMesh',meta)
+    np.savez('grid.npz',ijk=xyz,origin=lo+d/2,step=d,**ports)
+    return len(ports['feed'])*d[1]*d[2]
+
+if __name__=='__main__':
+    project,count,flow,pitch=sys.argv[1:]
+    q=float(flow)/60000
+    with zipfile.ZipFile(f'../../cad/{project}.zip') as z:
+        stl=z.read(f'water-{int(count)}.stl')
+        ref=next(x for x in json.loads(z.read('checks.json')) if x['tablets']==int(count))
+    tri=np.fromstring(' '.join(re.findall(r'vertex\s+([^\r\n]+)',stl.decode())),sep=' ').reshape(-1,3,3)
+    water,lo,d=raster(tri,float(pitch)*.001)
+    volume=float(water.sum()*np.prod(d)*1000)
+    print('Grid',water.shape,water.sum(),'volume L',volume,'CAD L',ref['stl_L'])
+    assert abs(volume/ref['stl_L']-1)<.05
+    area=mesh(water,lo,d)
+    print('Inlet area mm2',area*1e6)
+    assert abs(area*1e6/ref['patch_mm2']['feed']-1)<.12
+    path=Path('0/U')
+    path.write_text(path.read_text().replace('FLOW',str(q)).replace('SPEED',str(q/area)))
+    Path('meta.json').write_text(json.dumps(dict(project=project,count=int(count),flow=float(flow),pitch=float(pitch),volume=volume,reference=ref['stl_L'],area=ref['patch_mm2']['tablet'],re=q*4/(np.pi*(4e-6*ref['patch_mm2']['feed']/np.pi)**.5*1e-6),geometry=hashlib.sha256(stl).hexdigest())))
