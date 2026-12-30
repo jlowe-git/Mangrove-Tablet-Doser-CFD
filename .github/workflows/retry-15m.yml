@@ -1,0 +1,111 @@
+name: Retry 15 m pipe study on Arm
+on:
+  push:
+    branches: [tcca-study]
+    paths: ['.github/workflows/retry-15m.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency: retry-pipe-52812629065
+env:
+  ORIGINAL: '52812629065'
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '2'
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 85
+    outputs:
+      remaining: ${{ steps.expand.outputs.remaining }}
+    steps:
+      - name: Defer to the original batch if running or complete
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ORIGINAL" -q '.conclusion // .status')
+          echo "Original batch $status" >> "$GITHUB_STEP_SUMMARY"
+          case "$status" in
+            queued|failure|timed_out|cancelled) echo "retry=true" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.retry == 'true'
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools
+            case
+            cad
+      - name: Run sharp three-tablet baseline at 1 cubic metre per hour
+        if: steps.gate.outputs.retry == 'true'
+        run: |
+          test "$(jq -r '.[0]' study.json)" = "line sharp 3 1 50 0"
+          test "$(jq 'unique|length' study.json)" = 32
+          bash tools/install.sh
+          python3 -m pip install numpy scipy pyamg
+          bash tools/line.sh line sharp 3 1 50 0
+          jq -e '(.stations|length)==60 and .stations[-1]>14.95 and .stations[-1]<=15 and (.responses|length)>0' pipe/*/response.json
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.gate.outputs.retry == 'true'
+        with:
+          name: retry-0
+          path: |
+            pipe/
+            work/*/log.*
+          retention-days: 7
+      - id: expand
+        if: steps.gate.outputs.retry == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ORIGINAL" -q '.conclusion // .status')
+          echo "Original batch after baseline $status" >> "$GITHUB_STEP_SUMMARY"
+          case "$status" in
+            queued|failure|timed_out|cancelled) echo "remaining=$(jq -c '.[1:]' study.json)" >> "$GITHUB_OUTPUT" ;;
+          esac
+  remaining:
+    needs: baseline
+    if: needs.baseline.outputs.remaining != ''
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        args: ${{ fromJSON(needs.baseline.outputs.remaining) }}
+    steps:
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ORIGINAL" -q '.conclusion // .status')
+          echo "Original batch $status" >> "$GITHUB_STEP_SUMMARY"
+          case "$status" in
+            queued|failure|timed_out|cancelled) echo "retry=true" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.retry == 'true'
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools
+            case
+            cad
+      - name: Solve hydraulics and chlorine transport
+        if: steps.gate.outputs.retry == 'true'
+        env:
+          ARGS: ${{ matrix.args }}
+        run: |
+          bash tools/install.sh
+          python3 -m pip install numpy scipy pyamg
+          read -ra args <<< "$ARGS"
+          bash tools/line.sh "${args[@]}"
+          jq -e '(.stations|length)==60 and .stations[-1]>14.95 and .stations[-1]<=15 and (.responses|length)>0' pipe/*/response.json
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.gate.outputs.retry == 'true'
+        with:
+          name: retry-case-${{ strategy.job-index }}
+          path: |
+            pipe/
+            work/*/log.*
+          retention-days: 7
