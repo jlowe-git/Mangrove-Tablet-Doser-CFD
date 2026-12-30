@@ -61,9 +61,10 @@ jobs:
         run: |
           failures=0
           for id in $CASES; do
-            python3 tools/chlorine.py "archive/$id" || { failures=1; continue; }
+            python3 tools/tcca.py "archive/$id" "archive/$id" || { failures=1; continue; }
             mkdir -p "out/$id"
-            cp "archive/$id/"{transport.npz,chlorine.bin.gz,case.json} "out/$id/"
+            python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c.pop("id",None); print(json.dumps(c))' "archive/$id/response.json" >"out/$id/case.json"
+            cp "archive/$id/"{transport.npz,saturation.gz} "out/$id/"
           done
           exit $failures
       - uses: actions/upload-artifact@v4

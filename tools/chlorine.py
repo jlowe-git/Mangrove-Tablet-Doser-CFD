@@ -23,6 +23,8 @@ def inputs(folder,c):
 
 def solve(folder):
     c=json.loads((folder/'case.json').read_text())
+    if 'xEdges' in c:
+        raise ValueError('Use tools/tcca.py for the graded pipeline.')
     proj=next(p for p in json.loads(Path('projects.json').read_text()) if p['id']==c['project'])
     t=proj['tablet']
     n=c['cells']

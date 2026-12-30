@@ -12,5 +12,9 @@ for c in cases:
     assert abs(c['qi']/c['flow']-1)<.01
     assert abs(c['volume']/c['reference']-1)<.05
     read(directory)
-    if 'chlorine' in c:concentration(directory,1.)
+    if 'responses' in c:
+        for sol in (1.,1.2):
+            arr=concentration(directory,10000,sol)
+            assert arr.min()>=0 and arr.max()<=9000*sol+.01
+    elif 'chlorine' in c:concentration(directory,1.)
     print(c['id'],c['cells'])

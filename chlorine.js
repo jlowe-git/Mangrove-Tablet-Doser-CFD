@@ -2,42 +2,42 @@ const paper='https://open.clemson.edu/all_theses/3426/'
 function benchmark(c){
   return project(c.project).table?.find(row=>Math.abs(row.flow-c.flow)<.00001)
 }
-function release(c){
-  const row=benchmark(c)
-  if(view.source==='custom')return view.rate
-  if(view.source==='mean')return 345
-  if(view.source==='flux')return .035*70906*60*c.area/1e6
-  if(row)return row.rate
-  return 75*c.area/21796
+function chamberResponse(c,source=view.source,sol=view.sol){
+  const potential=source==='auto'?(benchmark(c)?.rate??75*c.area/21796):nominal(c,source,c.flow,view.rate,view.exponent)
+  if(!c.responses)return {rate:0,peak:0,mixed:0,potential}
+  return tcca(c,potential,sol)
 }
-function sourceControls(group){
+function sourceControls(){
   if(view.field!=='cl')return ''
-  const mixed=group.some(c=>!!benchmark(c))&&group.some(c=>!benchmark(c))
-  return '<div class="chem"><label>Release assumption<select id="basis">'+options([
-    ['auto','Project default'],['custom','Fixed total release'],['mean','Martin · 345 mg/min'],['flux','Martin · 0.035 mol/m²/s']
+  const power=view.source==='power'
+  return '<div class="chem"><label>Dissolution model<select id="basis">'+options([
+    ['auto','Project default'],['power','Flow power × area'],['custom','Fixed release target'],['mean','Martin · 345 mg/min'],['flux','Martin · 0.035 mol/m²/s']
   ],view.source)+'</select></label>'+
-  (view.source==='custom'?'<label>mg/min as Cl₂<input id="customrate" type="number" min="0" max="10000" step="any" value="'+view.rate+'"></label>':'')+
+  (view.source==='custom'||power?'<label>Reference mg/min<input required id="customrate" type="number" min="0" max="10000" step="any" value="'+view.rate+'"></label>':'')+
+  (power?'<label>Flow exponent<input required id="powerExp" type="number" min=".05" max="2" step="any" value="'+view.exponent+'"></label>':'')+
+  '<label>TCCA at 25 °C · g / 100 g water<select id="sol25">'+options([[1,'1.0 · default'],[1.2,'1.2 · ACL 90 PLUS']],view.sol)+'</select></label>'+
   '<label>Color range<select id="span">'+options([['outlet','0 – 2× outlet'],['all','Full range']],view.span)+'</select></label>'+
-  '<p>'+(view.source==='auto'?(mixed?'Different defaults. Choose fixed release to isolate geometry. ': '')+'Martin uses Table 1 at each flow. Other Projects assume 75 mg/min per 217.96 cm².':view.source==='flux'?'Thesis 2D flux applied to actual 3D area. This is a sensitivity test.':view.source==='mean'?'One-tablet experimental mean applied as a fixed total to each case.':'The same available chlorine release is imposed in each pane.')+' '+(view.span==='all'?'':'Higher values saturate the color scale. Hover for the cell value.')+'</p></div>'
+  '<p>'+(power?'Reference at 1 L/min per 217.96 cm². The exponent is illustrative. ':view.source==='auto'?'Martin uses Table 1 as a target. Other projects use 75 mg/min per 217.96 cm². ':'')+'Saturation slows dissolution at each exposed face. The model caps available chlorine at '+(view.sol*9000).toLocaleString()+' mg/L as Cl₂.</p></div>'
 }
 function bindSource(){
-  for(const [id,key] of [['basis','source'],['customrate','rate'],['span','span']]){
+  for(const [id,key] of [['basis','source'],['customrate','rate'],['span','span'],['powerExp','exponent'],['sol25','sol']]){
     if(!$(id))continue
     $(id).onchange=()=>{
-      if(id==='customrate'&&(!$(id).checkValidity()||!$(id).value)){$(id).value=view.rate;return}
-      view[key]=key==='rate'?+$(id).value:$(id).value
+      if(!$(id).checkValidity()){$(id).value=view[key];return}
+      view[key]=typeof view[key]==='number'?+$(id).value:$(id).value
       openCase(selected,second)
     }
   }
 }
 function chlorStats(c){
-  const d=c.chlorine,rate=release(c)
-  return stats([metric('Release',fmt(rate,5),'mg/min'),metric('Outlet · flow weighted',d?fmt(d.meanOutlet*rate,4):'—','mg/L'),metric('Peak cell',d?fmt(d.peak*rate,4):'—','mg/L')])
+  const r=chamberResponse(c)
+  if(!c.responses)return '<p>TCCA calculation pending.</p>'
+  return stats([metric('Target',fmt(r.potential,5),'mg/min'),metric('Released',fmt(r.rate,4),'mg/min'),metric('Outlet',fmt(r.mixed,4),'mg/L'),metric('Peak bound',fmt(r.peak,4),'mg/L')])+(r.beyond?'<p>Beyond the fitted grid. Holding the last response.</p>':'')
 }
 function describe(c){
   const row=benchmark(c)
   if(!row)return c.project==='lower'?'<div class="context">No bottom plate · The stack rests 19.7 mm below the original seat. The three-tablet stack has 21% more exposed area. Actual release needs measurement.</div>':''
-  return '<div class="context"><b>Martin 2020 · Table 1</b> &nbsp; '+row.gpm+' US gpm · '+row.rate.toFixed(2)+' mg/min as Cl₂ · '+row.mgL.toFixed(2)+' mg/L measured. <a href="#dose?project=martin&trial='+row.gpm+'">7-hour scenario ↗</a><br>Approximate chamber, same-side ports. The experiment supplies the default source, so the outlet comparison is not independent validation.</div>'
+  return '<div class="context"><b>Martin 2020 · Table 1</b> &nbsp; '+row.gpm+' US gpm · '+row.rate.toFixed(2)+' mg/min as Cl₂ · '+row.mgL.toFixed(2)+' mg/L measured. <a href="#dose?project=martin&trial='+row.gpm+'">7-hour scenario ↗</a><br>Approximate chamber, same-side ports. The experimental release sets the nominal target. The TCCA comparison applies additional saturation feedback.</div>'
 }
 function tableMartin(){
   const m=project('martin')

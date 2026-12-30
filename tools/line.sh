@@ -15,6 +15,6 @@ foamRun >log.solve 2>&1 || { tail -60 log.solve; exit 1; }
 tail -20 log.solve
 python3 ../../tools/export.py
 cd ../..
-if [[ "${WATER_ONLY:-0}" != 1 ]]; then python3 tools/chlorine.py "out/$id"; fi
+if [[ "${WATER_ONLY:-0}" != 1 ]]; then python3 tools/tcca.py "out/$id" "out/$id"; fi
 mkdir -p pipe
 mv "out/$id" pipe/

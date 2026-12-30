@@ -32,3 +32,12 @@ for(const row of martin.table){
   assert(Math.abs(t.initial-t.stock-row.rate*420)<1e-5)
 }
 console.log('Martin presets checked')
+
+for(const sol of [1,1.2]){
+  const cfg={...defaults,profile:'steady',law:'power',sol,percent:90,limit:50000,split:100,flow:.01,exponent:.1,rate:1e8,grams:1e6,count:10}
+  const out=scenario(cfg)
+  assert(out.rows.every(r=>r.stored<=cfg.volume*9000*sol+1e-6))
+  assert(out.rows.at(-1).dose>=8999*sol && out.rows.at(-1).dose<=9000*sol+.001)
+  assert(Math.abs(out.initial-out.stock-out.pool-out.delivered)<.1)
+}
+console.log('High source saturation bounds verified at 25 C')
