@@ -1,0 +1,87 @@
+name: Saturation transport
+on:
+  push:
+    branches: [tcca-study]
+    paths: [transport-batch.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - id: plan
+        run: echo "jobs=$(jq -c . transport-batch.json)" >> "$GITHUB_OUTPUT"
+  transport:
+    runs-on: ubuntu-24.04
+    needs: plan
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        block: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - name: Fetch solved water
+        env:
+          BLOCK: ${{ matrix.block }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for key in $BLOCK; do
+            if [[ $key == *:* ]]; then
+              gh run download "${key%:*}" --name "data-${key#*:}" -D domains
+            else
+              git sparse-checkout add "results/$key"
+              mkdir -p domains/results
+              cp -R "results/$key" domains/results/
+            fi
+          done
+          pip install scipy numpy pyamg
+      - name: Solve Robin release and mixing profiles
+        env:
+          OMP_NUM_THREADS: 2
+          OPENBLAS_NUM_THREADS: 1
+        run: |
+          failures=0
+          for folder in domains/*/*; do
+            python tools/tcca.py "$folder" "out/${folder#domains/}" || failures=1
+          done
+          exit $failures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scalar-${{ strategy.job-index }}
+          path: out/
+          retention-days: 7
+  archive:
+    needs: transport
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: scalar-*
+          merge-multiple: true
+          path: /tmp/scalars
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --orphan data-$GITHUB_RUN_ID
+          cp -R /tmp/scalars/. .
+          find . -name response.json | wc -l
+          git add --sparse -f .
+          git commit -m "Archive bounded TCCA release fields for $GITHUB_RUN_ID"
+          git push origin HEAD:refs/heads/data-$GITHUB_RUN_ID
