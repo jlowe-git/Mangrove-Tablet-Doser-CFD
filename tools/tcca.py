@@ -124,7 +124,7 @@ def mixing_profile(xyz,u,v,qout):
     avg=np.sum(sub*weights,axis=1)/weights.sum(1)
     cv=np.sqrt(np.sum(weights*(sub-avg[:,None])**2,axis=1)/weights.sum(1))/avg
     span=np.ptp(sub,axis=1)/avg
-    return x-.5,span,cv
+    return x-.5,span,cv,sub.min(1),avg,sub.max(1)
 
 def solve(folder,dest):
     from read_field import read
@@ -165,11 +165,14 @@ def solve(folder,dest):
         print(folder.name,rec,flush=True)
         assert source>0 and source<=f*1.000001 and source<=q*S*1.001 and abs(mass/source-1)<.001 and residual<.001
         if loop:
-            x,span,cv=mixing_profile(xyz,u,v,out)
-            idx=np.flatnonzero(np.maximum.accumulate(span[::-1])[::-1]<=.15)
-            rec.update(span=float(span[-1]),cv=float(cv[-1]),distance=float(x[idx[0]]) if len(idx) else None,
-              profile=[round(float(span[np.argmin(abs(x-j))]),7) for j in range(1,31)])
-            print('Mix',rec['span'],rec['distance'],flush=True)
+            x,span,cv,low,avg,high=mixing_profile(xyz,u,v,out)
+            # Report the nearest resolved sections, including the last cell at the outlet.
+            j=np.array([np.argmin(abs(x-target)) for target in np.arange(.25,15.01,.25)])
+            assert np.all(np.diff(j)>0) and j[-1]==len(x)-1
+            c['stations']=x[j].round(6).tolist()
+            rec.update(span=float(span[-1]),cv=float(cv[-1]),
+                profile=np.column_stack([low[j],avg[j],high[j],cv[j]]).round(10).tolist())
+            print('Outlet span, CV',rec['span'],rec['cv'],flush=True)
             cols.append(v[mask])
         else:
             # 16-bit log representation preserves the low concentration range.

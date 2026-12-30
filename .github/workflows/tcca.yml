@@ -47,6 +47,7 @@ jobs:
           pip install scipy numpy pyamg
       - name: Solve Robin release and mixing profiles
         env:
+          GH_TOKEN: ${{ github.token }}
           OMP_NUM_THREADS: 2
           OPENBLAS_NUM_THREADS: 1
         run: |
