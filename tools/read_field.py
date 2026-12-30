@@ -12,6 +12,9 @@ def read(folder):
     p=np.frombuffer(data,dtype='<f4',count=n,offset=6*n)
     u=np.frombuffer(data,dtype='<f4',count=n*3,offset=10*n).reshape(n,3)
     xyz=ijk*c['step']+c['origin']
+    if 'xEdges' in c:
+        edges=np.array(c['xEdges'])
+        xyz[:,0]=((edges[:-1]+edges[1:])/2)[ijk[:,0]]
     assert np.isfinite(u).all() and np.isfinite(p).all()
     assert np.isclose(p.min(),c['low']) and np.isclose(p.max(),c['high'])
     assert np.isclose(np.linalg.norm(u,axis=1).max(),c['vmax'])

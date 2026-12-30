@@ -36,10 +36,14 @@ prev=float(field(times[-2])[grid['feed']].mean()*998.2)
 assert abs(qi/info['flow']-1)<.01 and abs(qo/qi-1)<.01
 assert speed.max()<10 and abs(p).max()<1e6
 run=os.environ.get('GITHUB_RUN_ID','local')
+lowXYZ=grid['origin']+grid['step']*ijk[p.argmin()]
+if 'xEdges' in info:
+    j=ijk[p.argmin(),0]
+    lowXYZ[0]=sum(info['xEdges'][j:j+2])/2
 info.update(cells=n,step=grid['step'].tolist(),origin=grid['origin'].tolist(),
             low=float(p.min()),high=float(p.max()),dp=dp,drift=abs(dp-prev)/max(abs(dp),1e-9),
             p01=float(np.percentile(p,1)),p99=float(np.percentile(p,99)),vmax=float(speed.max()),
-            lowAt=(1000*(grid['origin']+grid['step']*ijk[p.argmin()])).tolist(),
+            lowAt=(1000*lowXYZ).tolist(),
             qi=qi,qo=qo,iteration=int(last.name),residuals={k:residual(k) for k in ('p','Ux','Uy','Uz')},
             run=run,commit=os.environ.get('GITHUB_SHA','local'))
 if info.get('model')=='kOmegaSST':info['residuals'].update({k:residual(k) for k in ('k','omega')})

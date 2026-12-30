@@ -6,6 +6,7 @@ mkdir -p "work/$id"
 cp -R case/. "work/$id/"
 cd "work/$id"
 python3 ../../tools/line.py "$@"
+sed -i 's/endTime 240/endTime 320/' system/controlDict
 checkMesh >log.mesh 2>&1 || { tail -50 log.mesh; exit 1; }
 tail -35 log.mesh
 grep -q 'Mesh OK' log.mesh
@@ -14,6 +15,6 @@ foamRun >log.solve 2>&1 || { tail -60 log.solve; exit 1; }
 tail -20 log.solve
 python3 ../../tools/export.py
 cd ../..
-python3 tools/chlorine.py "out/$id"
+if [[ "${WATER_ONLY:-0}" != 1 ]]; then python3 tools/chlorine.py "out/$id"; fi
 mkdir -p pipe
 mv "out/$id" pipe/

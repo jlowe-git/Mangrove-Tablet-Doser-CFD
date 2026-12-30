@@ -1,7 +1,7 @@
 name: Build connected CAD
 on:
   push:
-    branches: [pipe-study]
+    branches: [tcca-study]
     paths: [tools/combined_cad.py]
 permissions:
   contents: write
@@ -16,7 +16,6 @@ jobs:
             cad
       - run: |
           pip install cadquery
-          python tools/stacks.py
           python tools/combined_cad.py
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

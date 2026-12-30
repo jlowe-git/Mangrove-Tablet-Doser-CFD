@@ -1,7 +1,7 @@
 name: Pipe study
 on:
   push:
-    branches: [pipe-study]
+    branches: [tcca-study]
     paths: [study.json]
   workflow_dispatch:
     inputs:
@@ -27,8 +27,7 @@ jobs:
           request=study.json
           if [[ "${{ inputs.full }}" == "true" ]]; then request=loop-matrix.json; fi
           echo "jobs=$(jq -c . "$request")" >> "$GITHUB_OUTPUT"
-          pip install cadquery
-          python tools/stacks.py
+          test -f cad/z.zip
       - uses: actions/upload-artifact@v4
         with:
           name: domains
@@ -54,12 +53,13 @@ jobs:
         with:
           name: domains
       - name: OpenFOAM
-        timeout-minutes: 7
+        timeout-minutes: 10
         run: |
-          timeout 180 bash tools/install.sh || bash tools/install.sh
+          timeout 175 bash tools/install.sh || bash tools/install.sh
           pip install numpy scipy pyamg
       - name: Hydraulics and transport
         env:
+          WATER_ONLY: '1'
           ARGS: ${{ matrix.args }}
           OPENBLAS_NUM_THREADS: 1
           OMP_NUM_THREADS: 3
@@ -93,6 +93,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
       - uses: actions/download-artifact@v4
         with:
           pattern: data-*
@@ -103,7 +105,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch --orphan data-$GITHUB_RUN_ID
           cp -R /tmp/solved/. .
-          git add -f .
+          git add --sparse -f .
           git commit -m "Save OpenFOAM fields and CAD from $GITHUB_RUN_ID"
           git push origin HEAD:refs/heads/data-$GITHUB_RUN_ID
           git rev-parse HEAD 'HEAD^{tree}'
