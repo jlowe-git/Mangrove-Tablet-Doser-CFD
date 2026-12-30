@@ -4,6 +4,14 @@
 
 **Research preview.** OpenFOAM 14 provides water pressures, velocities and face fluxes. The 3D chlorine tab solves steady passive transport using those fluxes. The time-series tab uses a separate well-mixed mass balance. Dissolution slows as adjacent water saturates. Use these to plan comparisons and bench measurements. They do not establish safe operating settings or a dose for a drinking water system.
 
+## Historical tracer preview
+
+[Interactive file](preview15.html) · [Cutaways](preview15.svg) · [Profiles](preview15.csv)
+
+The preview is independent of the new CFD study. It uses three tablets and 50% / 0% settings on the original geometry with both restrictions downstream. Data come from [run 52636090311](https://github.com/jlowe-git/Mangrove-Tablet-Doser-CFD/tree/data-52636090311/pipe). The last water section supplies 776 cells for the sharp geometry and 792 for the Z. Its tracer field is normalized under the assumed axial speed profile. The first 1.2 m in the strip samples the archived center cut every sixth column. The profile beyond the join uses the full disk.
+
+The offline file advances U(y,z) ∂C/∂x = D_eff ∇²⊥C over the original transverse grid. The same transfer leaves one cell and enters its neighbor. No transfer crosses the wall. U follows a one-seventh power law normalized to the nominal mean. The value of D_eff is fitted to the earlier 5 m CV estimate. At 10 m the two slow cases differ from the historical estimates by about 4 percentage points and the fast cases by about 0.5 points. This compares two approximations, not measured data. Run `node tests/preview15.cjs` for flux conservation, step-size sensitivity and CSV checks. This view is a relative tracer sensitivity study only. It does not simulate the corrected restrictions or TCCA kinetics.
+
 ## Bypass + Main Line
 
 [Open the loop](https://jlowe-git.github.io/Mangrove-Tablet-Doser-CFD/#pipe) · [All connected cases](pipe/screening.csv) · [CTI-8 STEP](cad/line-sharp.zip) · [Evidence Action Z STEP](cad/line-z.zip)

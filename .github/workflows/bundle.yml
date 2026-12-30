@@ -8,21 +8,29 @@ permissions:
 jobs:
   assemble:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 160
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
       - name: Load solved domains
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           for id in $(jq -r '.cad,.scalars[]' bundle.json); do
             [[ $id =~ ^[0-9]+$ ]]
-            for attempt in {1..45}; do
-              git ls-remote --exit-code --heads origin "data-$id" && break
-              sleep 15
+            for attempt in {1..130}; do
+              if git ls-remote --exit-code --heads origin "data-$id"; then break; fi
+              outcome=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" -q '.conclusion // .status')
+              echo "Archive $id is $outcome"
+              case "$outcome" in
+                failure|cancelled|timed_out|action_required) exit 1;;
+              esac
+              sleep 60
             done
             git fetch --depth=1 origin refs/heads/data-$id:refs/remotes/origin/data-$id
           done
@@ -44,6 +52,7 @@ jobs:
       - name: Test viewer
         run: |
           for js in *.js; do node --check "$js"; done
+          node tests/preview15.cjs
           node tests/balance.js
           node tests/loops.cjs
           npm install --no-save playwright-core
