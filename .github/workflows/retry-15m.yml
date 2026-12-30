@@ -1,4 +1,4 @@
-name: Retry 15 m pipe study on Arm
+name: Retry 15 m pipe study on Ubuntu x64
 on:
   push:
     branches: [tcca-study]
@@ -6,14 +6,16 @@ on:
 permissions:
   contents: read
   actions: read
-concurrency: retry-pipe-52812629065
+concurrency:
+  group: retry-pipe-52812629065
+  cancel-in-progress: true
 env:
   ORIGINAL: '52812629065'
   OPENBLAS_NUM_THREADS: '1'
   OMP_NUM_THREADS: '2'
 jobs:
   baseline:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 85
     outputs:
       remaining: ${{ steps.expand.outputs.remaining }}
@@ -52,7 +54,7 @@ jobs:
           path: |
             pipe/
             work/*/log.*
-          retention-days: 7
+          retention-days: 2
       - id: expand
         if: steps.gate.outputs.retry == 'true'
         env:
@@ -66,7 +68,7 @@ jobs:
   remaining:
     needs: baseline
     if: needs.baseline.outputs.remaining != ''
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 85
     strategy:
       fail-fast: false
@@ -108,4 +110,4 @@ jobs:
           path: |
             pipe/
             work/*/log.*
-          retention-days: 7
+          retention-days: 2
