@@ -6,7 +6,7 @@ mkdir -p "work/$id"
 cp -R case/. "work/$id/"
 cd "work/$id"
 python3 ../../tools/line.py "$@"
-sed -i 's/endTime 240/endTime 320/' system/controlDict
+sed -i '/solver GAMG;/a\        maxIter 8;' system/fvSolution
 checkMesh >log.mesh 2>&1 || { tail -50 log.mesh; exit 1; }
 tail -35 log.mesh
 grep -q 'Mesh OK' log.mesh

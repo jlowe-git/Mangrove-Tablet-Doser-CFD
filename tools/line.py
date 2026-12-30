@@ -48,9 +48,9 @@ w=cc==cc[0].max()
 edges=lo[0]+np.arange(w.shape[0]+1)*d[0]
 i=np.searchsorted(edges,.72)
 n=len(edges)-1-i
-def widths(g):return np.minimum(d[0]*g**np.arange(1,n+1),.14)
+def widths(g):return np.minimum(d[0]*g**np.arange(1,n+1),.065)
 from scipy.optimize import brentq
-g=brentq(lambda r:edges[i]+widths(r).sum()-30.5,1.,1.15)
+g=brentq(lambda r:edges[i]+widths(r).sum()-15.5,1.,1.15)
 edges[i+1:]=edges[i]+np.cumsum(widths(g))
 print('Tail grading',g,'end',edges[-1],flush=True)
 area=mesh(w,lo,d,dict(edges=edges))
