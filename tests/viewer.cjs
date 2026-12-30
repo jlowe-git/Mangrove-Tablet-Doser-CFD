@@ -71,7 +71,11 @@ async function test(){
       }
       await drawn('sharp-3-1-50-0')
       assert.equal(await page.locator('#b-law').inputValue(),'power')
-      assert.match(await page.locator('#b-pass').innerText(),/Meets 15%/)
+      assert.match(await page.locator('#b-pass').innerText(),/15 m · CV/)
+      await page.locator('#b-distance').fill('15')
+      assert.match(await page.locator('#b-readout').innerText(),/15.00 m/)
+      assert.equal(await page.locator('#b-trend path').count(),8)
+      assert(!(await page.locator('#b-readout').innerText()).includes('NaN'))
       assert(!(await page.locator('#b-stats').innerText()).includes('NaN'))
       assert(await page.locator('#b-strip').evaluate(el=>el.getContext('2d').getImageData(0,0,el.width,el.height).data.filter((x,i)=>i%4===3&&x).length>500))
       await page.locator('#b-sol').selectOption('1.2')

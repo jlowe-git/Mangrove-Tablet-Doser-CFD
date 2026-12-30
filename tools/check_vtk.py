@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory() as tmp:
             assert cl.min()>=0 and cl.max()<=9000.01
         assert np.allclose(value('Chlorine_FlowPower_mg_L'),.9*value('TCCA_equivalent_mg_L'),rtol=1e-5)
         if 'pump' in meta:
-            assert abs(out.GetBounds()[1]-.5-30)<.001
+            assert abs(out.GetBounds()[1]-.5-15)<.001
             assert meta['controlX']<0<meta['isolationX']
         assert value('Chlorine_MartinFlux_mg_L').min()>=0
         if meta['project']=='z':

@@ -26,6 +26,7 @@ for dataset in sys.argv[1:]:
 expected={s[5:].replace(' ','-') for s in json.loads(Path('loop-matrix.json').read_text())}
 expected.update(p.parent.name for p in Path('results').glob('*/case.json'))
 assert expected<=sources.keys(),sorted(expected-sources.keys())
+profiles=[]
 for group in ['results','pipe']:
     loop=group=='pipe'
     index=[]
@@ -55,13 +56,19 @@ for group in ['results','pipe']:
             worst_recovery_error_pct=100*max(abs(r['recovery']-1) for r in c['responses']),
             pressure_drift_pct=100*c['drift'],review=review(c),hydraulic_run=c['run'],scalar_run=c['transportRun'])
         if loop:
-            assert c['controlX']<0<c['isolationX'] and abs(c['outletX']-30.5)<.001
+            assert c['controlX']<0<c['isolationX'] and abs(c['outletX']-15.5)<.001
             row.update(pump_m3_h=c['pump'],control_close_pct=c['control'],isolation_close_pct=c['isolation'],
                 main_L_min=c['main'],branch_pct=100*q/c['flow'],outlet_CV_pct=power['cv']*100,
-                range_pct=power['span']*100,mixed_from_m=power['distance'],
+                range_pct=power['span']*100,length_after_return_m=15,
                 worst_range_pct=100*max(r['span'] for r in c['responses']))
-            print(key,round(q,5),round(power['rate'],5),row['worst_range_pct'],power['distance'],flush=True)
-            assert row['worst_range_pct']<=15
+            print(key,round(q,6),round(power['rate'],6),round(power['outlet'],6),round(row['outlet_CV_pct'],4),round(row['range_pct'],4),review(c),flush=True)
+            assert len(c['stations'])==60 and 14.95<c['stations'][-1]<=15
+            for law,anchor in [('power',power),('fixed75',target),('MartinMean',mean),('MartinFlux',flux)]:
+                assert len(anchor['profile'])==60
+                for x,(low,avg,high,cv) in zip(c['stations'],anchor['profile']):
+                    assert 0<=low<=avg<=high<=9000.01 and cv>=0
+                    profiles.append(dict(case=key,law=law,from_return_m=x,min_mg_L=low,
+                        flux_mean_mg_L=avg,max_mg_L=high,CV_pct=100*cv))
             filename='section.gz'
         else:
             filename='saturation.gz'
@@ -75,3 +82,5 @@ for group in ['results','pipe']:
     dump(Path(group)/'index.json',index)
     table('pipe/screening.csv' if loop else 'screening.csv',rows)
     print(group,len(index),'review',sum(review(c) for c in index))
+
+table('pipe/profiles.csv',profiles)

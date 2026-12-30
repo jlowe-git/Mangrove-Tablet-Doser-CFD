@@ -9,13 +9,33 @@ permissions:
   actions: read
 jobs:
   plan:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
+    timeout-minutes: 125
     outputs:
       jobs: ${{ steps.plan.outputs.jobs }}
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: tools
+      - name: Check study code and await requested hydraulic archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m compileall -q tools
+          for js in *.js; do node --check "$js"; done
+          for run in $(jq -r '.[] | split(" ")[] | select(contains(":")) | split(":")[0]' transport-batch.json | sort -u); do
+            [[ "$run" =~ ^[0-9]+$ ]]
+            for attempt in {1..200}; do
+              outcome=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" -q '.conclusion // .status')
+              echo "Hydraulics $run $outcome"
+              case "$outcome" in
+                success) break;;
+                failure|cancelled|timed_out|action_required) exit 1;;
+                *) sleep 30;;
+              esac
+            done
+            test "$outcome" = success
+          done
       - id: plan
         run: echo "jobs=$(jq -c . transport-batch.json)" >> "$GITHUB_OUTPUT"
   transport:

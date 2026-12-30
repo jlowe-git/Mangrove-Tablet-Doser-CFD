@@ -14,9 +14,12 @@ for(const row of cases){
   assert(row.branch>0 && row.branch<row.flow)
   assert(Math.abs(row.qo/row.qi-1)<.01)
   assert(row.controlX<0&&row.isolationX>0)
-  assert(Math.abs(row.outletX-30.5)<.001)
+  assert(Math.abs(row.outletX-15.5)<.001)
   for(const r of row.responses){
-    assert(r.span<=.15&&r.distance<=30&&r.distance>0)
+    assert(r.span>=0&&r.cv>=0&&row.stations.length===60&&r.profile.length===60)
+    assert(row.stations.every((x,i)=>Math.abs(x-(i+1)*.25)<.05))
+    for(const [min,mean,max,cv] of r.profile)assert(min>=0&&min<=mean&&mean<=max&&max<=9000.01&&cv>=0)
+    assert(Math.abs(r.profile.at(-1)[1]-r.outlet)<1e-6)
     assert(Math.abs(r.recovery-1)<.001&&r.peak<=9000)
   }
 }

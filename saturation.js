@@ -18,9 +18,9 @@ function tcca(c,potential,sol=1,q=c.branch??c.flow){
   const upper=key=>wa<=1e-10?b[key]:wb<=1e-10?a[key]:Math.max(a[key],b[key])
   return {rate,potential,cap,lo,hi,wa:wa*sol,wb:wb*sol,peak,beyond,
     mixed:rate/c.flow,branchCl:q?rate/q:null,
-    distance:upper('distance'),span:upper('span'),cv:upper('cv'),
+    span:blend('span'),cv:blend('cv'),
     recovery:upper('recovery'),residual:upper('residual'),
-    profile:b.profile?.map((x,i)=>wa<=1e-10?x:wb<=1e-10?a.profile[i]:Math.max(x,a.profile[i]))}
+    profile:b.profile?.map((row,i)=>row.map((x,j)=>j===3?(hi?wa*a.profile[i][j]+wb*x:x):sol*(wa*a.profile[i][j]+wb*x)))}
 }
 function nominal(c,law,q,rate=75,exponent=.65){
   if(!q)return 0

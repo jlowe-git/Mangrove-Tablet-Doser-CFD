@@ -31,7 +31,7 @@ function loopEstimate(all,state){
 }
 async function pipePage(params,gen){
   $('content').innerHTML='<p>Reading the connected cases…</p>'
-  if(!pipeIndex)pipeIndex=await (await fetch('pipe/index.json?v=11')).json()
+  if(!pipeIndex)pipeIndex=await (await fetch('pipe/index.json?v=15')).json()
   if(gen!==generation)return
   const ids=unique(pipeIndex.map(c=>c.project)).sort()
   const counts=unique(pipeIndex.map(c=>c.count)).sort((a,b)=>a-b)
@@ -61,10 +61,15 @@ async function pipePage(params,gen){
     '<section class="panel pl-map"><div class="line tools"><div class="group">'+Object.entries(fields).map(([id,title])=>'<button id="b-'+id+'">'+title+'</button>').join('')+'</div><div id="b-color">'+menu('Chlorine scale','range',[['log','Log · full field'],['main','Main · 2× mean'],['branch','Bypass · 2× mean']])+'</div><span id="b-kind"></span></div>'+
     '<div id="b-caption"></div><div class="pl-plot"><canvas id="b-canvas" aria-label="Connected water circuit, center cutaway. Pump on left, return to tank on right."></canvas></div>'+
     '<div class="pl-legend"><div><span id="b-units"></span><div class="ramp"></div><div class="line" id="b-ticks"></div></div><div id="b-probe">Hover to inspect a water cell</div><div class="group"><button id="b-less" aria-label="Zoom out">−</button><button id="b-fit">Fit</button><button id="b-more" aria-label="Zoom in">+</button></div></div>'+
-    '<div class="pl-mix"><div class="line"><b>Downstream mixing</b><span id="b-pass"></span></div><canvas id="b-strip" aria-label="Full downstream cutaway, horizontal scale compressed"></canvas><div class="line" id="b-stations"></div><p id="b-uniform"></p></div><div id="b-stats"></div><div id="b-note"></div></section></div>'+
+    '<div class="pl-mix"><div class="line"><b>Return tee to outlet</b><span id="b-pass"></span></div><div id="b-scale"></div>'+
+    '<div class="pl-strip"><canvas id="b-strip" aria-label="Center cutaway of the 15 m main downstream of the return"></canvas><i id="b-cursor"></i></div><div class="line" id="b-stations"></div>'+
+    '<div class="line pl-key"><b>Available chlorine · mg/L as Cl₂</b><span><i>Minimum</i> <i>Mean</i> <i>Maximum</i></span></div>'+
+    '<div class="pl-curve"><svg id="b-trend" aria-label="Concentration across the pipe at 60 sections" role="img"></svg><div id="b-axis"></div><i id="b-guide"></i></div>'+
+    '<input id="b-distance" type="range" aria-label="Distance downstream from bypass return in meters" min="0.25" max="15" step="0.25" value="5">'+
+    '<div id="b-readout" aria-live="polite"></div><p id="b-uniform"></p><a href="pipe/profiles.csv" download>Profiles for all solved cases · CSV ↓</a></div><div id="b-stats"></div><div id="b-note"></div></section></div>' +
     '<section class="panel pad pl-summary"><div class="line"><h2>Compare tablet stacks</h2><a download href="pipe/screening.csv">All solved cases · CSV ↓</a></div>'+
-    '<div class="scroll"><table><thead><tr><th>Tablets</th><th>Exposed cm²</th><th>Bypass L/min</th><th>Release mg/min</th><th>Bypass mg/L</th><th>Mixed mg/L</th></tr></thead><tbody id="b-table"></tbody></table></div>'+
-    '<h2 class="pl-sub">Solved valve settings · three tablets</h2><div class="scroll"><table><thead><tr><th>Dosing / Isolation</th><th>Bypass L/min</th><th>Bypass %</th><th>Bypass mg/L</th><th>Mixed mg/L</th><th>Outlet CV</th></tr></thead><tbody id="b-valves"></tbody></table></div>'+
+    '<div class="scroll"><table><thead><tr><th>Tablets</th><th>Exposed cm²</th><th>Bypass L/min</th><th>Release mg/min</th><th>Bypass mg/L</th><th>Mean mg/L</th></tr></thead><tbody id="b-table"></tbody></table></div>'+
+    '<h2 class="pl-sub">Solved valve settings · three tablets</h2><div class="scroll"><table><thead><tr><th>Dosing / Isolation</th><th>Bypass L/min</th><th>Bypass %</th><th>Bypass mg/L</th><th>Mean mg/L</th><th>Outlet CV</th></tr></thead><tbody id="b-valves"></tbody></table></div>'+
     '<p>The dosing valve is upstream of the chamber and the isolation valve is downstream. Closure means blocked area. The actual valve travel and flow relationship needs bench measurements. A 100% closure stops delivery and leaves trapped water outside the steady release model.</p>'+
     '<details class="diagnostic" open><summary>Run checks and downloads</summary><div id="b-check"></div></details></section>'
   const el=k=>$('b-'+k)
@@ -87,10 +92,8 @@ async function pipePage(params,gen){
     el('source').textContent+=' At 90% available chlorine the cap is '+result.cap.toLocaleString()+' mg/L as Cl₂.'
     el('kind').textContent=exact?'OpenFOAM · cutaway':'Estimated split · reference cutaway'
     el('caption').textContent=(exact?'':'Reference field only · ')+project(c.project).name+'  /  '+c.pump+' m³/h  /  '+c.count+' tablets  /  valves '+c.control+'% and '+c.isolation+'%'+(s.field==='cl'?'  /  '+fmt(r.rate,4)+' mg/min':'')
-    el('stats').innerHTML=stats([metric('Bypass · '+fmt(q/total*100,3)+'%',fmt(q,4),'L/min'),metric('Main between tees',fmt(main,4),'L/min'),metric('Bypass chlorine',branchCl==null?'—':fmt(branchCl,4),'mg/L'),metric('Mixed outlet',fmt(mixed,4),'mg/L')])
-    el('pass').textContent=r.rate?(r.span<=.15?'Meets 15% at outlet':'Above 15% at outlet'):'No release'
-    el('stations').innerHTML=[1,5,10,15,20,25,30].map(x=>'<span>'+x+' m<b>'+(r.rate?fmt(100*r.profile[x-1],3)+'%':'—')+'</b></span>').join('')
-    el('uniform').textContent=(exact?'':'Reference field. ')+(r.rate?'Range ÷ flow-weighted mean at 30 m is '+fmt(100*r.span,3)+'%. '+(r.distance?'Within 15% from '+r.distance.toFixed(2)+' m onward.':'Mixing criterion unmet.'):'Variation is undefined at zero release.')+' Distance is measured from the return tee. The strip compresses the X axis.'
+    el('stats').innerHTML=stats([metric('Bypass · '+fmt(q/total*100,3)+'%',fmt(q,4),'L/min'),metric('Main between tees',fmt(main,4),'L/min'),metric('Bypass chlorine',branchCl==null?'—':fmt(branchCl,4),'mg/L'),metric('Outlet mean',fmt(mixed,4),'mg/L')])
+    longitudinal(el,c,r,exact,s.field)
     el('note').innerHTML=(!exact?'<strong>'+(shut?'Bypass shut. No delivery.':'Estimated split and release.')+' The cutaway, mixing strip and run checks show 50% / 0%.</strong> ':'')+
       'Nominal release <b>'+fmt(result.potential,4)+'</b> → after saturation <b>'+fmt(rate,4)+' mg/min as Cl₂</b>. '+(result.beyond?'Beyond the response grid. The estimate holds the final concentration profile. ':'')+
       'Zero incoming chlorine, demand and decay. Available chlorine is shown before cyanurate speciation. The model does not determine free residual.'
@@ -104,7 +107,7 @@ async function pipePage(params,gen){
     }).join('')
     const res=Math.max(...Object.values(c.residuals))
     el('check').innerHTML='<p><b>'+((res>1e-4||c.drift>.01)?'Review convergence':'Screening result')+'</b> · '+c.cells.toLocaleString()+' cells · '+fmt(c.dp,4)+' Pa inlet relative to outlet · '+fmt(100*Math.abs(c.qo/c.qi-1))+'% water imbalance · '+fmt(r.recovery*100,6)+'% chlorine recovered. Pressure change over the final 80 iterations '+fmt(c.drift*100,3)+'%. Largest initial residual in the final iteration '+res.toExponential(2)+'.</p>'+
-    '<p>30 m of 4-inch pipe follow the return tee. Variation uses (max − min) / flow-weighted mean over the full water cross-section, including near-wall cells. CV is reported separately. The reference field uses the two adjacent saturation solutions for intermediate settings. Calibration and a finer mesh are needed.</p>'+
+    '<p>15 m of 4-inch pipe follow the return tee. Variation uses (max − min) / flow-weighted mean over the full water cross-section, including near-wall cells. CV is reported separately. The reference field uses the two adjacent saturation solutions for intermediate settings. Calibration and a finer mesh are needed.</p>'+
     '<p><a href="https://pubchem.ncbi.nlm.nih.gov/compound/6909">TCCA solubility ↗</a> · <a href="https://www.oxy.com/link/0f6311f5dafe47e98795b0c1c6f4c917.aspx">ACL 90 PLUS · Table 1 ↗</a></p>'+
     '<p>Only 50% / 0% is solved for every stack. Three tablets also have 0% / 0%, 75% / 0% and 50% / 50%. Other settings estimate the split from those runs using additive restriction losses. Estimates beyond 75% dosing or 50% isolation closure are extrapolations. Pressure excludes static elevation.</p>'+
     '<p><a href="cad/line-'+c.project+'.zip">Loop STEP · 50% / 0% ↓</a> &nbsp; <a href="pipe/'+c.id+'/paraview.zip">ParaView cutaway ↓</a> &nbsp; <a href="'+repo+'/tree/data-'+c.run+'/pipe/'+c.id+'">Hydraulic archive ↗</a> &nbsp; <a href="'+repo+'/actions/runs/'+c.run+'">Solver run ↗</a></p>'
@@ -168,7 +171,7 @@ function pipeCut(canvas,el){
     strip.width=Math.round(strip.clientWidth*dpr)
     strip.height=Math.round(strip.clientHeight*dpr)
     const b=strip.getContext('2d')
-    const scale=strip.width/30
+    const scale=strip.width/15
     ctx.save()
     ctx.beginPath();ctx.rect(0,0,ox+1.7*unit,h);ctx.clip()
     for(let i=0;i<values.length;i+=stride){
@@ -179,7 +182,7 @@ function pipeCut(canvas,el){
       const color=palette[Math.max(0,Math.min(255,t))]
       if(values[i+1]<-.39&&values[i]>.5){
         const py=(.0508-(values[i+1]-c.mainZ)-sz/2)*strip.height/.1016
-        b.fillStyle=color
+        b.fillStyle=field==='cl'?palette[Math.min(255,Math.max(0,Math.round(255*val/(2*response.mixed||1))))]:color
         b.fillRect((left-.5)*scale,py,width*scale+.5,sz*strip.height/.1016+.5)
       }
       if(x>w||y>h||x<-unit*width||y<-unit*sz)continue
@@ -187,11 +190,6 @@ function pipeCut(canvas,el){
       ctx.fillRect(x,y,width*unit+.5,sz*unit+.5)
     }
     ctx.restore()
-    if(response.distance&&rate>0){
-      const mark=response.distance*scale
-      b.fillStyle='white';b.fillRect(mark-1.5,0,3,strip.height)
-      b.fillStyle='#102e42';b.fillRect(mark-.5,0,1,strip.height)
-    }
     ctx.font='600 '+(w<540?10:12)+'px system-ui'
     function label(x,z,txt,align='center',off=0){
       const [a,b]=pos(x,z)
@@ -207,7 +205,7 @@ function pipeCut(canvas,el){
       label(.53,c.returnZ-.08,'↓','left')
       label(-.055,.04,'IN','right',-7)
       label(.065,c.returnZ,'OUT','left',21)
-      label(1.1,-.4,'30 m to outlet →','center',-6)
+      label(1.1,-.4,'15 m from tee →','center',-6)
     }
     for(const [x,title,y,Z] of [[-.34,'Control',-36,0],[.423,'Isolation',-28,c.returnZ]]){
       const [a,b]=pos(x,Z)
@@ -268,4 +266,48 @@ function pipeCut(canvas,el){
   const obs=new ResizeObserver(render)
   obs.observe(canvas)
   return {draw,stop(){alive=false;obs.disconnect()}}
+}
+
+function longitudinal(el,c,r,exact,field){
+  const profile=r.profile, x=c.stations
+  const active=r.rate>0, m=r.mixed||1
+  const sel=el('distance'), graph=el('trend')
+  const peak=Math.max(...profile.map(p=>p[2]))
+  const log=peak>4*m
+  const yMax=active?peak*1.07:1
+  const fy=v=>log?Math.log1p(v/m):v
+  const y=v=>100*(1-fy(v)/fy(yMax))
+  const path=j=>profile.map((p,i)=>(i?'L':'M')+x[i]*100/15+' '+y(p[j])).join(' ')
+  const ticks=[1,.5,0].map(t=>log?m*Math.expm1(t*fy(yMax)):t*yMax)
+  graph.setAttribute('viewBox','0 0 100 100')
+  graph.setAttribute('preserveAspectRatio','none')
+  graph.innerHTML=[0,25,50,75,100].map(v=>'<path stroke="#dce7eb" vector-effect="non-scaling-stroke" d="M0 '+v+' H100"/>').join('')+
+    ['#2d60b5','#027a6d','#ba481d'].map((stroke,j)=>'<path d="'+path(j)+'" fill="none" stroke="'+stroke+'" stroke-width="2" vector-effect="non-scaling-stroke"/>').join('')
+  el('axis').innerHTML=ticks.map(v=>'<span>'+fmt(v,3)+'</span>').join('')
+  el('pass').textContent=(exact?'':'Reference · ')+(active?'15 m · CV '+fmt(100*profile.at(-1)[3],3)+'%':'No release')
+  el('stations').innerHTML=[0,3,6,9,12,15].map(v=>'<span>'+v+' m</span>').join('')
+  el('scale').textContent=field==='cl'?'Center cut · blue 0 to red ≥ '+fmt(r.mixed*2,4)+' mg/L (2× outlet mean)':'Center cut · '+(field==='p'?'pressure':'speed')+' scale above'
+  const seconds=15*Math.PI*.0508**2*3600/c.pump
+  el('uniform').textContent=(exact?'':'Profile shows the solved 50% / 0% valves. ')+
+    'Drag to inspect full cross-sections every 0.25 m. Mean and CV are flow weighted. '+(log?'The chart uses a log(1 + concentration / outlet mean) scale. ':'')+
+    'The cutaway compresses distance. Nominal transit takes '+fmt(seconds,3)+' s. Molecular diffusion alone would spread a tracer about '+fmt(1000*Math.sqrt(2e-9*seconds),2)+' mm RMS in one direction. Turbulence, transverse flow and numerical diffusion also affect the plume.'
+  function inspect(){
+    const i=Math.round(+sel.value*4)-1
+    const [low,mean,high,cv]=profile[i]
+    const percent=(100*x[i]/15)+'%'
+    el('guide').style.left=el('cursor').style.left=percent
+    el('readout').innerHTML=[['From tee',(+sel.value).toFixed(2)+' m'],['Min',fmt(low,4)],['Mean',fmt(mean,4)],['Max',fmt(high,4)],['CV',active?fmt(100*cv,3)+'%':'—']].map(([a,b])=>'<span>'+a+'<b>'+b+'</b></span>').join('')
+    sel.setAttribute('aria-valuetext',sel.value+' meters, mean '+fmt(mean,4)+' milligrams per liter')
+  }
+  sel.oninput=inspect
+  for(const plot of [graph,el('strip')]){
+    plot.onpointerdown=e=>{plot.setPointerCapture(e.pointerId);probe(e)}
+    plot.onpointermove=e=>{if(plot.hasPointerCapture(e.pointerId))probe(e)}
+    function probe(e){
+      const box=plot.getBoundingClientRect()
+      sel.value=Math.max(.25,Math.min(15,Math.round((e.clientX-box.left)*60/box.width)/4))
+      inspect()
+    }
+  }
+  inspect()
 }
