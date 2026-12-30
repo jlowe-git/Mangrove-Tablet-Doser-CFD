@@ -6,11 +6,11 @@
 
 ## Historical tracer preview
 
-[Interactive file](preview15.html) · [Cutaways](preview15.svg) · [Profiles](preview15.csv)
+[Interactive file](preview15.html) · [Cutaways](preview15.svg) · [All 32 profiles](preview15-all.csv) · [Fit checks](preview15-checks.csv)
 
-The preview is independent of the new CFD study. It uses three tablets and 50% / 0% settings on the original geometry with both restrictions downstream. Data come from [run 52636090311](https://github.com/jlowe-git/Mangrove-Tablet-Doser-CFD/tree/data-52636090311/pipe). The last water section supplies 776 cells for the sharp geometry and 792 for the Z. Its tracer field is normalized under the assumed axial speed profile. The first 1.2 m in the strip samples the archived center cut every sixth column. The profile beyond the join uses the full disk.
+The preview is independent of the new CFD study. It uses all 32 cases on the original geometry with both restrictions downstream. The static figure and [four baseline curves](preview15.csv) use three tablets and 50% / 0% settings. The interactive version links to each original archive. The source IDs in the check table refer to the hydraulic runs. The last water section supplies 776 cells for the sharp geometry and 792 for the Z. Its tracer field is normalized under the assumed axial speed profile. The first 1.2 m in the strip samples the archived center cut every sixth column. The profile beyond the join uses the full disk.
 
-The offline file advances U(y,z) ∂C/∂x = D_eff ∇²⊥C over the original transverse grid. The same transfer leaves one cell and enters its neighbor. No transfer crosses the wall. U follows a one-seventh power law normalized to the nominal mean. The value of D_eff is fitted to the earlier 5 m CV estimate. At 10 m the two slow cases differ from the historical estimates by about 4 percentage points and the fast cases by about 0.5 points. This compares two approximations, not measured data. Run `node tests/preview15.cjs` for flux conservation, step-size sensitivity and CSV checks. This view is a relative tracer sensitivity study only. It does not simulate the corrected restrictions or TCCA kinetics.
+The offline file advances U(y,z) ∂C/∂x = D_eff ∇²⊥C over the original transverse grid. The same transfer leaves one cell and enters its neighbor. No transfer crosses the wall. U follows a one-seventh power law normalized to the nominal mean. The value of D_eff is fitted to the earlier 5 m CV estimate. At 10 m the two slow baseline cases differ from the historical estimates by about 4 percentage points and the fast cases by about 0.5 points. This compares two approximations, not measured data. Run `node tests/preview15.cjs` for flux conservation, step-size sensitivity and CSV checks. This view is a relative tracer sensitivity study only. It does not simulate the corrected restrictions or TCCA kinetics.
 
 ## Bypass + Main Line
 
