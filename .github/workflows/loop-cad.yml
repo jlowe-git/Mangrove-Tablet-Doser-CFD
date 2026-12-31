@@ -19,6 +19,8 @@ jobs:
           python tools/combined_cad.py
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f cad projects.json
-          git commit -m "Save checked STEP loops and corrected chamber models"
-          git push origin HEAD:refs/heads/data-$GITHUB_RUN_ID
+          git read-tree --empty
+          git add --sparse -f cad projects.json
+          tree=$(git write-tree)
+          archive=$(git commit-tree "$tree" -m "Save checked STEP loops and corrected chamber models")
+          git push origin "$archive":refs/heads/data-$GITHUB_RUN_ID
