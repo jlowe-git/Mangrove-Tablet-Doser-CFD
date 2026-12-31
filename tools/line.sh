@@ -6,7 +6,14 @@ mkdir -p "work/$id"
 cp -R case/. "work/$id/"
 cd "work/$id"
 python3 ../../tools/line.py "$@"
-sed -i '/solver GAMG;/a\        maxIter 8;' system/fvSolution
+# Treat the four valve settings per design as one comparison. On the graded
+# outlet a capped standalone V-cycle left inconsistent low-flow pressures.
+if [[ "$3" == 3 && "$4" == 1 ]]; then
+  sed -i 's/solver GAMG;/solver PCG; preconditioner GAMG; nVcycles 1; maxIter 30; scaleCorrection false; nPreSweeps 1; nPostSweeps 1; nFinestSweeps 2; nCellsInCoarsestLevel 80; directSolveCoarsest true;/;s/smoother GaussSeidel;/smoother symGaussSeidel;/' system/fvSolution
+  echo "Three-tablet low-flow valve sweep with multigrid-preconditioned CG"
+else
+  sed -i '/solver GAMG;/a\        maxIter 8;' system/fvSolution
+fi
 checkMesh >log.mesh 2>&1 || { tail -50 log.mesh; exit 1; }
 tail -35 log.mesh
 grep -q 'Mesh OK' log.mesh
@@ -23,7 +30,7 @@ check_water() {
 }
 if ! check_water; then
   sed -i 's/startFrom startTime;/startFrom latestTime;/;s/endTime 240;/endTime 256;/;s/writeInterval 80;/writeInterval 8;/' system/controlDict
-  sed -i 's/maxIter 8;/maxIter 300;/;s/relTol 0.05;/relTol 0.001;/;s/tolerance 1e-8;/tolerance 1e-10;/' system/fvSolution
+  sed -i 's/maxIter 8;/maxIter 300;/;s/maxIter 30;/maxIter 150;/;s/relTol 0.05;/relTol 0.001;/;s/tolerance 1e-8;/tolerance 1e-10;/' system/fvSolution
   foamRun >>log.solve 2>&1 || { tail -60 log.solve; exit 1; }
   test -f 256/phi
   check_water
