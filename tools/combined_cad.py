@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as tmp:
         h=-257 if z else 0
         l,r=(-194,214) if z else (-271.2,271.2)
         with zipfile.ZipFile('cad/'+project+'.zip') as cad, zipfile.ZipFile('cad/line-'+project+'.zip','w',8) as out:
-            out.writestr('README.txt','Water volumes in mm. Pump at X=-900 mm, tank direction +X. Main at Z=-470 mm. Ports at X=±500 mm. Valve cuts at -340/+423 mm. Return to outlet 15 m. Default 50% / 0% of area blocked. See tools/line.py for Cartesian discretization.')
+            out.writestr('README.txt','Water volumes in mm. Pump at X=-900 mm, tank direction +X. Main at Z=-470 mm. Ports at X=±500 mm. Valve cuts at -340/+423 mm. Return tee center to outlet 15 m. Inlet dosing valve, outlet isolation valve. Default 50% / 0% of area blocked. See tools/line.py for Cartesian discretization.')
             for n in (1,2,3,5,10):
                 source.write_bytes(cad.read(f'water-{n}.step'))
                 chamber=cq.importers.importStep(str(source)).val()
