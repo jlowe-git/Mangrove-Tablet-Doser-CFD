@@ -61,7 +61,11 @@ jobs:
       - name: Stage checked snapshot
         run: |
           git add -f results pipe screening.csv cad projects.json
-          git commit -m "Publish checked saturation responses, upstream control valve and extended pipeline"
-          git push origin HEAD:refs/heads/checked-$GITHUB_RUN_ID
-          git rev-parse HEAD 'HEAD^{tree}' 'HEAD:results'
-          git ls-tree HEAD results pipe cad
+          # Build a checked release against main, preserving its workflow definitions.
+          git fetch --depth=1 origin main:refs/remotes/origin/main
+          git restore --source=origin/main --staged -- .github/workflows tools/chlorine.py tools/scalar_plan.py
+          tree=$(git write-tree)
+          snapshot=$(git commit-tree "$tree" -p origin/main -m "Apply checked saturation responses, inlet control and 15 m concentration profiles")
+          git push origin "$snapshot:refs/heads/checked-$GITHUB_RUN_ID"
+          git rev-parse "$snapshot" "$tree"
+          git ls-tree "$snapshot" results pipe cad
