@@ -33,7 +33,7 @@ function dosing(query){
     '<div class="twocol">'+number('Peak L/min','flow',0,5000)+number('Bypass %','split',0,100)+number('Hours','hours',1,168,1)+number('Tablets','count',1,10,1)+'</div>'+
     choose('Dissolution law','law',laws)+number('Reference release · mg/min as Cl₂','rate',0,10000)+
     '<div class="twocol">'+number('g per tablet','grams',1,5000)+number('Available Cl₂ %','percent',0,100)+number('Flow exponent','exponent',.05,2)+number('Half-rate L/min','half',.01,100)+'</div>'+
-    '<label>TCCA · g per 100 g water at 25 °C<select id="sol">'+options([[1,'1.0 · default'],[1.2,'1.2 · ACL 90 PLUS']],+query.get('sol')===1.2?1.2:s.sol)+'</select></label><p id="dose-cap"></p>'+
+    '<label>TCCA · g per 100 g water at 25 °C<select id="sol">'+options([[1,'1.0 · default'],[1.2,'1.2 · sensitivity case']],+query.get('sol')===1.2?1.2:s.sol)+'</select></label><p id="dose-cap"></p>'+
     '<details><summary>Stagnation &amp; chlorine demand</summary><div class="twocol">'+number('Idle release %','idle',0,100)+number('Optional lower cap mg/L','limit',.1,10800)+number('Inlet mg/L','inlet',0,100)+number('Demand mg/L','demand',0,100)+number('Contact min','contact',0,10000)+number('Decay per h','decay',0,10)+'</div></details></form>'+
     '<div class="panel pad output"><div class="line"><h2>Simulated delivery</h2><button id="csv">Export CSV ↓</button></div><div id="out"></div></div></div>'
   $('custom').value=query.get('custom')??s.custom
