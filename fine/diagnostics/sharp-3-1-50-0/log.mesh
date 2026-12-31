@@ -1,0 +1,79 @@
+/*---------------------------------------------------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  14
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+Build  : 14-a4867fc914c1
+Exec   : checkMesh
+Date   : Dec 31 2026
+Time   : 07:34:07
+Host   : "runnervmdxvd2"
+PID    : 4027
+I/O    : uncollated
+Case   : /home/runner/work/Mangrove-Tablet-Doser-CFD/Mangrove-Tablet-Doser-CFD/work/sharp-3-1-50-0
+nProcs : 1
+sigFpe : Enabling floating point exception trapping (FOAM_SIGFPE).
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 10)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Create time
+
+Create mesh for time = 0
+
+Time = 0s
+
+Mesh stats
+    points:           1495158
+    faces:            4232197
+    internal faces:   3985763
+    cells:            1369660
+    faces per cell:   6
+    boundary patches: 3
+    point zones:      0
+    face zones:       0
+    cell zones:       0
+
+Overall number of cells of each type:
+    hexahedra:     1369660
+    prisms:        0
+    wedges:        0
+    pyramids:      0
+    tet wedges:    0
+    tetrahedra:    0
+    polyhedra:     0
+
+Checking topology...
+    Boundary definition OK.
+    Cell to face addressing OK.
+    Point usage OK.
+    Upper triangular ordering OK.
+    Face vertices OK.
+    Number of regions: 1 (OK).
+
+Checking patch topology for multiply connected surfaces...
+    Patch               Faces    Points   Surface topology                  
+    feed                1195     1274     ok (non-closed singly connected)  
+    exitPort            1195     1274     ok (non-closed singly connected)  
+    walls               244044   240120   multiply connected (shared edge)  
+
+Checking geometry...
+    Overall domain bounding box (-0.9018373206 -0.0508902439 -0.5210958904) (15.5 0.0508902439 0.52)
+    Mesh has 3 geometric (non-empty/wedge) directions (1 1 1)
+    Mesh has 3 solution (non-empty) directions (1 1 1)
+    Max cell openness = 1.602161103e-16 OK.
+    Max aspect ratio = 24.97368427 OK.
+    Minimum face area = 6.754669959e-06. Maximum face area = 0.0001696341464.  Face area magnitudes OK.
+    Min volume = 1.762804111e-08. Max volume = 4.415135323e-07.  Total volume = 0.1376038769.  Cell volumes OK.
+    Mesh non-orthogonality Max: 0 average: 0
+    Non-orthogonality check OK.
+    Face pyramids OK.
+    Max skewness = 4.264601368e-13 OK.
+    Coupled point location match (average 0) OK.
+
+Mesh OK.
+
+End
+
