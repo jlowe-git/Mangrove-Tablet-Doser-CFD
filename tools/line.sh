@@ -9,7 +9,7 @@ python3 ../../tools/line.py "$@"
 # Treat the four valve settings per design as one comparison. On the graded
 # outlet a capped standalone V-cycle left inconsistent low-flow pressures.
 if [[ "$3" == 3 && "$4" == 1 ]]; then
-  sed -i 's/solver GAMG;/solver PCG; preconditioner GAMG; nVcycles 1; maxIter 30; scaleCorrection false; nPreSweeps 1; nPostSweeps 1; nFinestSweeps 2; nCellsInCoarsestLevel 80; directSolveCoarsest true;/;s/smoother GaussSeidel;/smoother symGaussSeidel;/' system/fvSolution
+  sed -i 's/solver GAMG;/solver PCG; maxIter 30; preconditioner { preconditioner GAMG; smoother symGaussSeidel; tolerance 1e-10; relTol 0; nVcycles 1; scaleCorrection false; nPreSweeps 1; nPostSweeps 1; nFinestSweeps 2; nCellsInCoarsestLevel 80; directSolveCoarsest true; }/' system/fvSolution
   echo "Three-tablet low-flow valve sweep with multigrid-preconditioned CG"
 else
   sed -i '/solver GAMG;/a\        maxIter 8;' system/fvSolution
