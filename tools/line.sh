@@ -15,12 +15,18 @@ foamRun >log.solve 2>&1 || { tail -60 log.solve; exit 1; }
 # A capped GAMG iteration can leave a measurable flux defect in long pipes.
 # Continue the same mesh if the archive checks fail. Converge pressure more
 # tightly for the final SIMPLE steps. Keep the original acceptance thresholds.
-if ! python3 ../../tools/export.py; then
+# Check the transport operator too. It independently reconstructs the port
+# discharges from interior faces and verifies the bypass split.
+check_water() {
+  python3 ../../tools/export.py || return 1
+  (cd ../.. && PYTHONPATH=tools python3 -c 'from tcca import operator; from pathlib import Path; import sys; operator(Path(sys.argv[1]))' "out/$id")
+}
+if ! check_water; then
   sed -i 's/startFrom startTime;/startFrom latestTime;/;s/endTime 240;/endTime 256;/;s/writeInterval 80;/writeInterval 8;/' system/controlDict
   sed -i 's/maxIter 8;/maxIter 300;/;s/relTol 0.05;/relTol 0.001;/;s/tolerance 1e-8;/tolerance 1e-10;/' system/fvSolution
   foamRun >>log.solve 2>&1 || { tail -60 log.solve; exit 1; }
   test -f 256/phi
-  python3 ../../tools/export.py
+  check_water
 fi
 tail -20 log.solve
 cd ../..
