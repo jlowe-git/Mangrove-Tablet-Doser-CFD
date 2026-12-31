@@ -14,8 +14,24 @@ function scenario(s,law=s.law) {
     const target=law==='total'?s.rate*(b>0?1:s.idle/100):s.rate*s.area/21796*area*(b>0?factor:s.idle/100)
     // Exact mixed-volume update at fixed one-minute source. Limit by inventory and solubility.
     const k=b/s.volume, a=Math.exp(-k), gain=k>0?-Math.expm1(-k)/k:1
-    const release=Math.min(target,stock,Math.max(0,(s.limit*s.volume-pool*a)/gain))
-    const next=pool*a+release*gain
+    const limit=Math.min(s.limit??Infinity,10000*(s.sol??1)*(s.percent/100))
+    const capacity=limit*s.volume
+    // For dynamic laws integrate dM/dt = target*(1-M/capacity)-k M.
+    // Fixed mass inputs retain their prescribed target up to the hard liquid limit.
+    let release=Math.min(target,stock,Math.max(0,(capacity-pool*a)/gain))
+    let next=pool*a+release*gain
+    if(!['reference','total'].includes(law)&&capacity>0&&target>0&&stock>0){
+      const lambda=k+target/capacity, eq=target/lambda
+      const end=t=>pool+(eq-pool)*(-Math.expm1(-lambda*t))
+      const added=t=>target*((1-eq/capacity)*t-(pool-eq)/capacity*(-Math.expm1(-lambda*t))/lambda)
+      let t=1
+      if(added(1)>stock){
+        let l=0,h=1
+        for(let j=0;j<52;j++){t=(l+h)/2;if(added(t)>stock)h=t;else l=t}
+      }
+      release=Math.min(stock,Math.max(0,added(1)))
+      next=Math.max(0,Math.min(capacity,end(t)*Math.exp(-k*(1-t))))
+    }
     const out=b>0?Math.max(0,pool+release-next):0
     stock-=release
     pool=next

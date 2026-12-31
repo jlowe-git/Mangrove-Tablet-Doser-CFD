@@ -31,11 +31,11 @@ for X,Z in [(L,0),(R,H)]:
     port=tri[:,:,0].min() if X<0 else tri[:,:,0].max()
     w|=(y*y+(z-Z)**2<r*r)&(x>=min(port,X))&(x<=max(port,X))
     w|=((x-X)**2+y*y+(z-Z)**2<r*r)
-# Short centered restrictions on outlet leg. Closure interpreted as blocked area.
+# Control upstream, isolation downstream. Closure interpreted as blocked area.
 areas=[]
-for X,close in [(.34,control),(.423,isolation)]:
+for X,Z,close in [(-.34,0,control),(.423,H,isolation)]:
     cut=abs(x-X)<.006
-    bore=y*y+(z-H)**2
+    bore=y*y+(z-Z)**2
     w[cut&(bore<r*r)&(bore>=r*r*(1-close/100))]=False
     area=(bore<r*r*(1-close/100)).sum()*d[1]*d[2]
     assert area>0
@@ -44,14 +44,43 @@ cc,n=label(w)
 print(w.shape,w.sum(),'regions',n,'areas',areas)
 assert cc[0].max()==cc[-1].max()>0
 w=cc==cc[0].max()
-area=mesh(w,lo,d,{})
-volume=float(w.sum()*d.prod()*1000)
+# Keep the full cross-section and grade axial spacing only in the straight run.
+edges=lo[0]+np.arange(w.shape[0]+1)*d[0]
+i=np.searchsorted(edges,.72)
+n=len(edges)-1-i
+def widths(g):return np.minimum(d[0]*g**np.arange(1,n+1),.065)
+from scipy.optimize import brentq
+g=brentq(lambda r:edges[i]+widths(r).sum()-15.5,1.,1.15)
+edges[i+1:]=edges[i]+np.cumsum(widths(g))
+print('Tail grading',g,'end',edges[-1],flush=True)
+area=mesh(w,lo,d,dict(edges=edges))
+volume=float(w.sum((1,2))@np.diff(edges)*d[1]*d[2]*1000)
 ref2=dict(ref,patch_mm2=dict(ref['patch_mm2'],feed=np.pi*50.8**2),stl_L=volume)
 configure(flow/60000,area,{},ref2,project,count,flow,pitch,volume,stl)
 f=Path('meta.json')
 c=json.loads(f.read_text())
 c.update(pump=pump,control=control,isolation=isolation,apertures=areas,reference=None,
          direction='upper inlet to lower outlet' if project=='z' else 'left to right',
-         mainZ=M,returnZ=H,tee=[L,R],outletX=lo[0]+d[0]*w.shape[0],
-         geometry=hashlib.sha256(np.packbits(w).tobytes()).hexdigest())
+         mainZ=M,returnZ=H,tee=[L,R],outletX=edges[-1],xEdges=edges.tolist(),controlX=-.34,isolationX=.423,
+         geometry=hashlib.sha256(np.packbits(w).tobytes()+edges.tobytes()).hexdigest())
 f.write_text(json.dumps(c))
+
+# Initialize a through-flowing main without forcing a bypass split.
+grid=np.load('grid.npz')
+ijk=grid['ijk']
+xyz=grid['origin']+ijk*grid['step']
+main=xyz[:,2]<-.39
+speed=flow/60000/area
+def initialize(name,vals,kind,pattern):
+    from io import StringIO
+    stream=StringIO()
+    np.savetxt(stream,vals,fmt=pattern)
+    file=Path('0/'+name)
+    text=file.read_text()
+    file.write_text(re.sub(r'internalField uniform [^;]*;',f'internalField nonuniform List<{kind}>\n{len(vals)}\n(\n'+stream.getvalue()+');',text))
+velocity=np.zeros_like(xyz)
+velocity[main,0]=speed
+initialize('U',velocity,'vector','(%.10g %.10g %.10g)')
+xc=.5*(edges[:-1]+edges[1:])
+slope=.3164*c['re']**(-.25)*speed**2/(2*.1016)
+initialize('p',slope*(edges[-1]-xc[ijk[:,0]]),'scalar','%.11g')

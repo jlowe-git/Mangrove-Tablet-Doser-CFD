@@ -11,7 +11,7 @@ view.CameraFocalPoint=[0,0,0]
 view.CameraViewUp=[0,0,1]
 view.ViewSize=[1600,800]
 view.ResetCamera()
-for name in ('Pressure_Pa','Speed_m_s','Chlorine_75_mg_L'):
+for name in ('Pressure_Pa','Speed_m_s','Chlorine_75_mg_L','Chlorine_FlowPower_mg_L','Chlorine_MartinFlux_mg_L','Chlorine_MartinMean_mg_L'):
     ColorBy(rep,('CELLS',name))
     rep.RescaleTransferFunctionToDataRange(True,False)
     rep.SetScalarBarVisibility(view,True)

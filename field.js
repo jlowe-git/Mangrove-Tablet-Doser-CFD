@@ -9,15 +9,24 @@ const palette=Array.from({length:256},(_,i)=>{
 const cache=new Map()
 async function readField(c){
   const g=await hydraulic(c)
-  if(view.field==='cl'&&!g.cl){
-    if(!c.chlorine)throw Error('Chlorine transport pending. Refresh after the archive job.')
-    const res=await asset(c.id+'/chlorine.bin.gz?run='+c.chlorine.job)
+  if(view.field!=='cl')return g
+  if(!c.responses)throw Error('Saturation calculation pending for this run.')
+  const r=chamberResponse(c)
+  if(!g.sat){
+    const res=await asset(c.id+'/saturation.gz?job='+c.transportRun)
     let b=await res.arrayBuffer()
-    if(b.byteLength!==c.cells*4)b=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-    if(b.byteLength!==c.cells*4)throw Error('Unexpected chlorine field size')
-    g.cl=new Float32Array(b)
+    const bytes=c.cells*2*c.responses.length
+    if(b.byteLength!==bytes)b=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    if(b.byteLength!==bytes)throw Error('Unexpected TCCA field size')
+    g.sat=new Uint16Array(b)
   }
-  return g
+  const cl=new Float32Array(c.cells),scale=Math.log1p(9000000)/65535
+  for(let i=0;i<c.cells;i++){
+    const a=Math.expm1(g.sat[i+r.lo*c.cells]*scale)*.001
+    const b=Math.expm1(g.sat[i+r.hi*c.cells]*scale)*.001
+    cl[i]=Math.min(r.cap,r.wa*a+r.wb*b)
+  }
+  return {...g,cl}
 }
 async function hydraulic(c){
   if(cache.has(c.id))return cache.get(c.id)
@@ -90,7 +99,7 @@ function attach(canvas,c,g,view,repaint){
       const depth=y*cx-x*sx
       return [w/2+view.panX+x*cx+y*sx,h/2+view.panY-z*cy-depth*sy,depth*cy-z*sy]
     }
-    const rate=release(c)
+    const rate=1
     pick=g[mode].map(i=>[...map(pos(i)),i]).sort((a,b)=>b[2]-a[2])
     const d=Math.max(1.1,side*1.32)
     for(const [x,y,,i] of pick){
@@ -163,7 +172,7 @@ function attach(canvas,c,g,view,repaint){
       if(Math.abs(x-a[0])>limit||Math.abs(y-a[1])>limit)continue
       tip.style.left=Math.max(5,Math.min(w-204,x+14))+'px'
       tip.style.top=Math.max(8,y-84)+'px'
-      tip.textContent=(view.field==='cl'&&g.cl?fmt(g.cl[i]*release(c),4)+' mg/L as Cl₂\n':'')+fmt(g.f[i])+' Pa  ·  '+fmt(g.speed[i])+' m/s\n'+g.pos(i).map((v,k)=>((c.origin[k]+v*c.step[k])*1000).toFixed(1)).join(', ')+' mm'
+      tip.textContent=(view.field==='cl'&&g.cl?fmt(g.cl[i],4)+' mg/L as Cl₂\n':'')+fmt(g.f[i])+' Pa  ·  '+fmt(g.speed[i])+' m/s\n'+g.pos(i).map((v,k)=>((c.origin[k]+v*c.step[k])*1000).toFixed(1)).join(', ')+' mm'
       tip.hidden=false;return
     }
     tip.hidden=true

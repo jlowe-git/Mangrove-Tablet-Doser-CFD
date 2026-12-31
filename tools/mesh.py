@@ -42,6 +42,7 @@ def raster(tri,h):
     return cc==1+counts.argmax(),lo,d
 
 def mesh(w,lo,d,meta):
+    edges=meta.get('edges')
     same=meta.get('sameSide',False)
     if same: split=meta['splitZ']
     xyz=np.argwhere(w).astype(np.int32)
@@ -91,7 +92,9 @@ def mesh(w,lo,d,meta):
     used=np.zeros(corners.size,bool)
     used[allrows[:,2:]]=True
     pts=np.column_stack(np.unravel_index(np.flatnonzero(used),corners.shape))
-    write('points','vectorField',lo+pts*d,'(%.11g %.11g %.11g)')
+    physical=lo+pts*d
+    if edges is not None:physical[:,0]=edges[pts[:,0]]
+    write('points','vectorField',physical,'(%.11g %.11g %.11g)')
     write('faces','faceList',(np.cumsum(used,dtype=np.int32)-1)[allrows[:,2:]],'4(%d %d %d %d)')
     write('owner','labelList',allrows[:,0],'%d')
     write('boundary','polyBoundaryMesh',meta)

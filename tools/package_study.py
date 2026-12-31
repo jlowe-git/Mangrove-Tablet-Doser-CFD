@@ -1,11 +1,11 @@
-"""Validate and bundle a series of pipe-study runs, latest override wins."""
-import csv,json,sys,shutil,os
+"""Validate and publish bounded concentration fields from data-only archives."""
 from pathlib import Path
-from cutaway import section
-from mixing import extension
+import csv,gzip,json,sys,shutil
 import numpy as np
+from cutaway import section
+
 def dump(path,obj):
-    Path(path).write_text(json.dumps(obj,allow_nan=False,indent=2)+'\n')
+    Path(path).write_text(json.dumps(obj,allow_nan=False,separators=(',',':'))+'\n')
 def table(path,rows):
     with open(path,'w',newline='') as f:
         w=csv.DictWriter(f,list(rows[0]))
@@ -14,58 +14,73 @@ def table(path,rows):
 def review(c):return max(c['residuals'].values())>1e-4 or c['drift']>.01
 def flowcheck(c):
     assert abs(c['qo']/c['flow']-1)<.01 and abs(c['qi']/c['flow']-1)<.01
-    assert abs(c['chlorine']['recovery']-1)<.001
     return abs(c['qo']/c['qi']-1)*100
-stand=[]
-rows=[]
-with open('screening.csv') as f:header=next(csv.reader(f))
-catalog=json.loads(Path('projects.json').read_text())
-for path in sorted(Path('results').glob('*/case.json')):
-    folder=path.parent
-    c=json.loads(path.read_text())
-    if c['project'] in ('sharp','z'):
-        section(folder)
-    stand.append(dict(c,id=folder.name))
-    cl=c['chlorine']
-    m=next((x for x in catalog[-1]['table'] if abs(x['flow']-c['flow'])<1e-5),None) if c['project']=='martin' else None
-    rate=m['rate'] if m else c['area']*75/21796
-    vals=[c['project'],c['count'],c['flow'],c['pitch'],c.get('model','laminar'),c['cells'],c['re'],c['volume'],c['qi'],c['qo'],flowcheck(c),c['dp'],c['low'],c['high'],c['vmax'],100*c['drift'],
-          *(c['residuals'].get(k,'') for k in ('p','Ux','Uy','Uz','k','omega')),str(review(c)).lower(),c['run'],
-          'Martin_table_1' if m else 'assumed_area',rate,rate*cl['meanOutlet'],rate*cl['peak'],cl['recovery'],cl['residual'],cl['job']]
-    assert len(vals)==len(header)
-    rows.append(dict(zip(header,vals)))
-assert len(stand)>=48
-dump('results/index.json',stand)
-table('screening.csv',rows)
-print('Standalone',len(stand),sum(review(c) for c in stand),'flagged')
-cases={}
+def pick(c,target):
+    r=min(c['responses'],key=lambda row:abs(row['potential']-target))
+    assert abs(r['potential']-target)<1e-6
+    return r
+sources={}
 for dataset in sys.argv[1:]:
-    for path in Path(dataset).glob('pipe/*/case.json'):
-        cases[path.parent.name]=path.parent
-index=[]
-summary=[]
-for key,folder in sorted(cases.items()):
-    c=section(folder,True)
-    cl=c['chlorine']
-    err=flowcheck(c)
-    assert c['branch']>0 and c['branchIn']>0 and c['main']>0
-    dest=Path('pipe')/key
-    dest.mkdir(exist_ok=True,parents=True)
-    for name in ('section.gz','paraview.zip','case.json'):
-        shutil.copy2(folder/name,dest/name)
-    mix=extension(folder,c)
-    index.append(dict(c,id=key,mix=mix))
-    summary.append(dict(project=c['project'],tablets=c['count'],pump_m3_h=c['pump'],control_close_pct=c['control'],
-      isolation_close_pct=c['isolation'],in_L_min=c['qi'],branch_in_L_min=c['branchIn'],branch_out_L_min=c['branch'],
-      main_between_tees_L_min=c['main'],out_L_min=c['qo'],bypass_pct=100*c['branch']/c['qi'],outlet_CV_pct=c['outletCV']*100,
-      est_CV_pct_5m=100*mix['cvAt5'] if mix else None,est_CV_pct_10m=100*mix['cvAt10'] if mix else None,
-      est_metres_to_5pct_CV=mix['distance'] if mix else None,
-      inlet_Pa=c['dp'],low_Pa=c['low'],peak_m_s=c['vmax'],area_mm2=c['area'],fixed75_mg_L=75*cl['meanOutlet'],
-      Martin_flux_mg_L=.035*70906*60*c['area']*1e-6*cl['meanOutlet'],Martin_mean_mg_L=345*cl['meanOutlet'],
-      cells=c['cells'],imbalance_pct=err,branch_error_pct=abs(c['branch']/c['branchIn']-1)*100,
-      recovery=cl['recovery'],pressure_drift_pct=c['drift']*100,review=review(c),run=c['run']))
-    print(key,c['branch'],c['branchIn'],c['outletCV'],err,flush=True)
-assert set(json.loads(Path('loop-matrix.json').read_text())).issubset({'line '+key.replace('-',' ') for key in cases})
-dump('pipe/index.json',index)
-table('pipe/screening.csv',summary)
-print('Loops',len(index),sum(review(c) for c in index),'flagged')
+    for path in Path(dataset).glob('*/*/response.json'):
+        sources[path.parent.name]=path
+expected={s[5:].replace(' ','-') for s in json.loads(Path('loop-matrix.json').read_text())}
+expected.update(p.parent.name for p in Path('results').glob('*/case.json'))
+assert expected<=sources.keys(),sorted(expected-sources.keys())
+profiles=[]
+for group in ['results','pipe']:
+    loop=group=='pipe'
+    index=[]
+    rows=[]
+    for key,item in sorted(sources.items()):
+        if item.parent.parent.name!=group:continue
+        c=json.loads(item.read_text())
+        dest=Path(group)/key
+        dest.mkdir(exist_ok=True,parents=True)
+        assert key==c['id']
+        err=flowcheck(c)
+        if not loop:c.pop('chlorine',None)
+        q=c.get('branch',c['flow'])
+        for r in c['responses']:
+            assert 0<r['peak']<=9000 and abs(r['recovery']-1)<.001 and r['residual']<.001
+            assert 0<r['rate']<=r['potential']*1.00001 and r['rate']/q<9000
+        power=pick(c,75*c['area']/21796*q**.65)
+        target=pick(c,75)
+        flux=pick(c,.035*70906*60*c['area']*1e-6)
+        mean=pick(c,345)
+        row=dict(project=c['project'],tablets=c['count'],branch_L_min=q,inlet_L_min=c['qi'],outlet_L_min=c['qo'],
+            pitch_mm=c['pitch'],cells=c['cells'],min_Pa=c['low'],inlet_Pa=c['dp'],peak_m_s=c['vmax'],
+            wetted_mm2=c['area'],TCCA_g_per_100g=1,cap_mg_L_as_Cl2=9000,power_exponent=.65,
+            potential_mg_min=power['potential'],released_mg_min=power['rate'],bypass_mg_L=power['rate']/q,
+            mixed_mg_L=power['outlet'],peak_mg_L=power['peak'],fixed75_mg_L=target['outlet'],
+            Martin_mean_mg_L=mean['outlet'],Martin_flux_mg_L=flux['outlet'],water_error_pct=err,projection_relative_L2=c['projection'],
+            worst_recovery_error_pct=100*max(abs(r['recovery']-1) for r in c['responses']),
+            pressure_drift_pct=100*c['drift'],review=review(c),hydraulic_run=c['run'],scalar_run=c['transportRun'])
+        if loop:
+            assert c['controlX']<0<c['isolationX'] and abs(c['outletX']-15.5)<.001
+            row.update(pump_m3_h=c['pump'],control_close_pct=c['control'],isolation_close_pct=c['isolation'],
+                main_L_min=c['main'],branch_pct=100*q/c['flow'],outlet_CV_pct=power['cv']*100,
+                range_pct=power['span']*100,length_after_return_m=15,
+                worst_range_pct=100*max(r['span'] for r in c['responses']))
+            print(key,round(q,6),round(power['rate'],6),round(power['outlet'],6),round(row['outlet_CV_pct'],4),round(row['range_pct'],4),review(c),flush=True)
+            assert len(c['stations'])==60 and 14.95<c['stations'][-1]<=15
+            for law,anchor in [('power',power),('fixed75',target),('MartinMean',mean),('MartinFlux',flux)]:
+                assert len(anchor['profile'])==60
+                for x,(low,avg,high,cv) in zip(c['stations'],anchor['profile']):
+                    assert 0<=low<=avg<=high<=9000.01 and cv>=0
+                    profiles.append(dict(case=key,law=law,from_return_m=x,min_mg_L=low,
+                        flux_mean_mg_L=avg,max_mg_L=high,CV_pct=100*cv))
+            filename='section.gz'
+        else:
+            filename='saturation.gz'
+            with gzip.open(item.parent/filename,'rb') as f:
+                assert len(f.read())==2*c['cells']*len(c['responses'])
+        shutil.copy2(item.parent/filename,dest/filename)
+        index.append(c)
+        rows.append(row)
+        dump(dest/'case.json',{k:v for k,v in c.items() if k!='id'})
+        section(item.parent,dest,c)
+    dump(Path(group)/'index.json',index)
+    table('pipe/screening.csv' if loop else 'screening.csv',rows)
+    print(group,len(index),'review',sum(review(c) for c in index))
+
+table('pipe/profiles.csv',profiles)
