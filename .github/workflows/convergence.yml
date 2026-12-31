@@ -27,7 +27,7 @@ jobs:
         run: |
           timeout 200 bash tools/install.sh || bash tools/install.sh
           python3 -m pip install numpy scipy pyamg
-      - name: Test checks, face flux extraction and restart on real grids
+      - name: Test checks, face flux extraction and single-step restarts on real grids
         id: check
         run: |
           set -eo pipefail

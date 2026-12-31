@@ -36,7 +36,7 @@ def boundary(text,key,n):
     assert len(vals)==n
     return float(vals.sum()*60000)
 
-def checkpoint(n,grid,flow,log):
+def checkpoint(n,grid,flow,log,stride):
     path=Path(str(n))
     text=(path/'phi').read_text()
     phi=internal(text)
@@ -48,7 +48,7 @@ def checkpoint(n,grid,flow,log):
     residuals={}
     for k in FIELDS:
         vals=re.findall('Solving for '+k+r', Initial residual = ([0-9.eE+-]+)',log)
-        assert len(vals)>=min(n,10),(k,n,len(vals))
+        assert len(vals)>=min(stride,10),(k,n,len(vals))
         residuals[k]=max(map(float,vals[-10:]))
     row=dict(iteration=n,dpPa=dp,inlet=qi,outlet=qo,bypassIn=a,bypassOut=b,
              totalError=max(abs(qi/flow-1),abs(qo/flow-1),abs(qo/qi-1)),
@@ -91,7 +91,7 @@ def main(smoke):
         if proc.returncode or not (Path(str(n))/'phi').exists():
             print(log[-3500:])
             raise RuntimeError(f'foamRun did not finish step {n}')
-        row=checkpoint(n,grid,flow,log)
+        row=checkpoint(n,grid,flow,log,stride)
         rows.append(row)
         flags=assess(rows)
         with HISTORY.open('a',newline='') as f:
