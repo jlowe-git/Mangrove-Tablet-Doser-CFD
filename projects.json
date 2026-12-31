@@ -1,0 +1,167 @@
+[
+  {
+    "id": "sharp",
+    "name": "CTI-8 · Sharp",
+    "note": "Square shoulders at the tee bushings",
+    "type": "Reference",
+    "area": [
+      10305.71196,
+      16051.0566,
+      21796.40125,
+      null,
+      33287.09054,
+      null,
+      null,
+      null,
+      null,
+      62013.81376
+    ],
+    "litres": [
+      4.03046,
+      3.92105,
+      3.81163,
+      null,
+      3.59273,
+      null,
+      null,
+      null,
+      null,
+      3.04549
+    ],
+    "tablet": {
+      "bottom": -0.01265,
+      "height": 0.024,
+      "diameter": 0.0762
+    }
+  },
+  {
+    "id": "z",
+    "name": "Evidence Action · Z",
+    "note": "Upper tee inlet → lower elbow outlet",
+    "reverseX": true,
+    "type": "Alternative",
+    "area": [
+      11192.45005,
+      16937.79469,
+      22683.13933,
+      null,
+      34173.82862,
+      null,
+      null,
+      null,
+      null,
+      62900.55185
+    ],
+    "litres": [
+      3.99558,
+      3.88617,
+      3.77675,
+      null,
+      3.55785,
+      null,
+      null,
+      null,
+      null,
+      3.01061
+    ],
+    "tablet": {
+      "bottom": -0.158,
+      "height": 0.024,
+      "diameter": 0.0762
+    }
+  },
+  {
+    "id": "tapered",
+    "name": "CTI-8 · Tapered",
+    "note": "Gradual transitions into the tee",
+    "type": "Experimental",
+    "area": [
+      10306,
+      16051,
+      21796
+    ],
+    "litres": [
+      4.1531,
+      4.0436,
+      3.9342
+    ],
+    "tablet": {
+      "bottom": -0.01265,
+      "height": 0.024,
+      "diameter": 0.0762
+    }
+  },
+  {
+    "id": "lower",
+    "name": "CTI-8 · No plate",
+    "type": "Lower stack",
+    "note": "Sharp tee with the bottom plate removed",
+    "area": [
+      14866.08,
+      20611.42,
+      26356.77
+    ],
+    "litres": [
+      4.06563,
+      3.95622,
+      3.8468
+    ],
+    "tablet": {
+      "bottom": -0.03236,
+      "height": 0.024,
+      "diameter": 0.0762
+    }
+  },
+  {
+    "id": "martin",
+    "name": "Martin 2020 · Cange",
+    "type": "Thesis analogue",
+    "note": "One tablet · upper inlet and lower outlet on the same side",
+    "area": [
+      10305.712
+    ],
+    "litres": [
+      3.02074
+    ],
+    "tablet": {
+      "bottom": 0.0381,
+      "height": 0.024,
+      "diameter": 0.0762
+    },
+    "sameSide": true,
+    "splitZ": 0.15,
+    "table": [
+      {
+        "gpm": 0.44,
+        "flow": 1.665581,
+        "mgL": 193.65,
+        "rate": 322.08
+      },
+      {
+        "gpm": 0.83,
+        "flow": 3.141892,
+        "mgL": 114.64,
+        "rate": 359.67
+      },
+      {
+        "gpm": 1.16,
+        "flow": 4.391078,
+        "mgL": 94.17,
+        "rate": 412.92
+      },
+      {
+        "gpm": 1.83,
+        "flow": 6.927304,
+        "mgL": 49.06,
+        "rate": 339.37
+      },
+      {
+        "gpm": 2.25,
+        "flow": 8.517177,
+        "mgL": 34.1,
+        "rate": 290.02
+      }
+    ],
+    "flux": 0.035
+  }
+]
