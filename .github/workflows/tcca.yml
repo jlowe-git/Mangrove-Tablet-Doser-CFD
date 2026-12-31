@@ -30,7 +30,15 @@ jobs:
               echo "Hydraulics $run $outcome"
               case "$outcome" in
                 success) break;;
-                failure|cancelled|timed_out|action_required) exit 1;;
+                failure)
+                  # A partial hydraulic batch can still contain accepted solutions.
+                  gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" -q '.artifacts[] | select(.expired==false) | .name' > /tmp/available
+                  for index in $(jq -r --arg r "$run" '.[] | split(" ")[] | select(startswith($r+":")) | split(":")[1]' transport-batch.json); do
+                    grep -Fxq "data-$index" /tmp/available || exit 1
+                  done
+                  outcome=success
+                  break;;
+                cancelled|timed_out|action_required) exit 1;;
                 *) sleep 30;;
               esac
             done
@@ -84,7 +92,7 @@ jobs:
           retention-days: 7
   archive:
     needs: transport
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.transport.result != 'skipped' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
