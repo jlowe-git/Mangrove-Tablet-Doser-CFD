@@ -1,5 +1,7 @@
 # Mangrove Water · Tablet doser CFD
 
+This branch runs the [15 m convergence and mesh study](CONVERGENCE.md). Its stopping rules and mesh settings supersede the earlier fixed-iteration runs described below. The public viewer remains separate.
+
 [Open the viewer](https://jlowe-git.github.io/Mangrove-Tablet-Doser-CFD/) · [Compare Projects](https://jlowe-git.github.io/Mangrove-Tablet-Doser-CFD/#compare) · [Dosing over time](https://jlowe-git.github.io/Mangrove-Tablet-Doser-CFD/#dose) · [Run CFD](https://github.com/jlowe-git/Mangrove-Tablet-Doser-CFD/actions/workflows/solve.yml) · [Field archive](https://github.com/jlowe-git/Mangrove-Tablet-Doser-CFD/tree/fields)
 
 **Research preview.** OpenFOAM 14 provides water pressures, velocities and face fluxes. The 3D chlorine tab solves steady passive transport using those fluxes. The time-series tab uses a separate well-mixed mass balance. Dissolution slows as adjacent water saturates. Use these to plan comparisons and bench measurements. They do not establish safe operating settings or a dose for a drinking water system.

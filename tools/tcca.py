@@ -109,6 +109,13 @@ def operator(folder):
         branch=cut(.31,True)
         main=cut(.31,False)
         c.update(branch=branch,branchIn=cut(-.31,True),main=main)
+        if 'convergence' in c:
+            audit=c['convergence']
+            raw=audit['last']['bypassOut']
+            audit['projectionShift']=abs(branch-raw)/max(abs(raw),1e-12)
+            if audit['projectionShift']>=.01:
+                audit['converged']=False
+                audit['flags'].append('projection changes bypass by >=1%')
         assert branch>0 and abs(c['branchIn']/branch-1)<.001
         assert abs((main+branch)/c['qi']-1)<.01
     return c,xyz,A.tocsr(),weights/weights.sum()/60000,qout

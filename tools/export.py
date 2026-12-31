@@ -47,6 +47,9 @@ info.update(cells=n,step=grid['step'].tolist(),origin=grid['origin'].tolist(),
             qi=qi,qo=qo,iteration=int(last.name),residuals={k:residual(k) for k in ('p','Ux','Uy','Uz')},
             run=run,commit=os.environ.get('GITHUB_SHA','local'))
 if info.get('model')=='kOmegaSST':info['residuals'].update({k:residual(k) for k in ('k','omega')})
+if Path('convergence.json').exists():
+    info['convergence']=json.loads(Path('convergence.json').read_text())
+    assert info['convergence']['last']['iteration']==info['iteration']
 out=Path('../../out')/Path.cwd().name
 out.mkdir(exist_ok=True,parents=True)
 assert ijk.max()<65536

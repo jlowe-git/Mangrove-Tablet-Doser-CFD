@@ -98,6 +98,16 @@ def mesh(w,lo,d,meta):
     write('faces','faceList',(np.cumsum(used,dtype=np.int32)-1)[allrows[:,2:]],'4(%d %d %d %d)')
     write('owner','labelList',allrows[:,0],'%d')
     write('boundary','polyBoundaryMesh',meta)
+    if edges is not None:
+        # f already has the exact owner/neighbour ordering written to polyMesh.
+        # Select the two internal x-normal cuts on the bypass, before any projection.
+        centers=(edges[:-1]+edges[1:])*.5
+        a,b=f[:,0],f[:,1]
+        upper=lo[2]+(xyz[a,2]+.5)*d[2]>-.36
+        for key,station in [('bypassIn',-.31),('bypassOut',.31)]:
+            cross=(centers[xyz[a,0]]<=station)&(centers[xyz[b,0]]>station)
+            ports[key]=np.flatnonzero(cross&upper)
+            assert len(ports[key])>0
     np.savez('grid.npz',ijk=xyz,origin=lo+d/2,step=d,**ports)
     return len(ports['feed'])*d[1]*d[2]
 

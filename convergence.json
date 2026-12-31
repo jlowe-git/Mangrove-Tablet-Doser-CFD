@@ -1,0 +1,178 @@
+[
+  {
+    "args": "line sharp 3 1 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 10 1 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 1 1 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 2 1 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 5 1 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 3 10 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 10 10 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 1 10 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 2 10 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 5 10 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 3 1 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 10 1 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 1 1 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 2 1 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 5 1 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 3 10 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 10 10 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 1 10 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 2 10 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 5 10 50 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 3 1 0 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 3 1 75 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 3 10 0 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 3 10 75 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 3 1 0 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 3 1 75 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 3 10 0 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 3 10 75 0",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 3 1 50 50",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 3 10 50 50",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 3 1 50 50",
+    "mesh": "base"
+  },
+  {
+    "args": "line z 3 10 50 50",
+    "mesh": "base"
+  },
+  {
+    "args": "line sharp 3 1 50 0",
+    "mesh": "fine"
+  },
+  {
+    "args": "line sharp 3 1 50 0",
+    "mesh": "tail"
+  },
+  {
+    "args": "line sharp 3 10 50 0",
+    "mesh": "fine"
+  },
+  {
+    "args": "line sharp 3 10 50 0",
+    "mesh": "tail"
+  },
+  {
+    "args": "line z 3 1 50 0",
+    "mesh": "fine"
+  },
+  {
+    "args": "line z 3 1 50 0",
+    "mesh": "tail"
+  },
+  {
+    "args": "line z 3 10 50 0",
+    "mesh": "fine"
+  },
+  {
+    "args": "line z 3 10 50 0",
+    "mesh": "tail"
+  },
+  {
+    "args": "line sharp 3 1 50 50",
+    "mesh": "fine"
+  },
+  {
+    "args": "line sharp 3 10 50 50",
+    "mesh": "fine"
+  },
+  {
+    "args": "line z 3 1 50 50",
+    "mesh": "fine"
+  },
+  {
+    "args": "line z 3 10 50 50",
+    "mesh": "fine"
+  }
+]

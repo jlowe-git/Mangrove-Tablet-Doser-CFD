@@ -1,0 +1,153 @@
+name: 15 m convergence and mesh study
+on:
+  push:
+    branches: [tcca-convergence]
+    paths: [convergence.json, .github/workflows/convergence.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  OPENBLAS_NUM_THREADS: 1
+  OMP_NUM_THREADS: 2
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      matrix: ${{ steps.check.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools
+            cad
+            tests
+            case
+      - name: Install OpenFOAM 14
+        run: |
+          timeout 200 bash tools/install.sh || bash tools/install.sh
+          python3 -m pip install numpy scipy pyamg
+      - name: Test checks, face flux extraction and restart on real grids
+        id: check
+        run: |
+          set -eo pipefail
+          python3 tests/steady.py
+          python3 -m compileall -q tools
+          bash -n tools/line.sh
+          . /opt/openfoam14/etc/bashrc
+          mkdir -p work
+          for variant in base fine tail; do
+            cp -R case work/$variant
+            (
+              cd work/$variant
+              project=sharp
+              if [[ $variant == fine ]]; then project=z; fi
+              MESH_VARIANT=$variant python3 ../../tools/line.py line "$project" 3 1 50 50
+              checkMesh > log.mesh
+              grep -q 'Mesh OK' log.mesh || { tail -40 log.mesh; exit 1; }
+              python3 -u ../../tools/steady.py --smoke
+              test -s 2/phi
+            )
+          done
+          jq -e 'length==44 and (unique|length)==44 and ([.[]|select(.mesh=="base")]|length)==32' convergence.json
+          echo "matrix=$(jq -c '{include:.}' convergence.json)" >> "$GITHUB_OUTPUT"
+  solve:
+    needs: verify
+    name: ${{ matrix.mesh }} / ${{ matrix.args }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.verify.outputs.matrix) }}
+    env:
+      MESH_VARIANT: ${{ matrix.mesh }}
+      ARGS: ${{ matrix.args }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools
+            case
+            cad
+      - name: Install OpenFOAM 14
+        run: |
+          timeout 200 bash tools/install.sh || bash tools/install.sh
+          python3 -m pip install numpy scipy pyamg
+      - name: Track both bypass cuts and pressure to convergence or 1200 iterations
+        env:
+          WATER_ONLY: '1'
+        run: |
+          read -ra args <<< "$ARGS"
+          bash tools/line.sh "${args[@]}"
+      - name: Calculate saturated TCCA release and 60 concentration sections
+        run: |
+          for folder in pipe/*; do
+            python3 tools/tcca.py "$folder" "report/$MESH_VARIANT/$folder"
+            cp "$folder"/convergence.* "$folder"/case.json "report/$MESH_VARIANT/$folder/"
+          done
+      - name: Retain raw diagnostics even for unsuccessful cases
+        if: always()
+        run: |
+          mkdir -p "report/$MESH_VARIANT/diagnostics"
+          for d in work/*; do
+            if [[ -d $d ]]; then
+              dest="report/$MESH_VARIANT/diagnostics/${d##*/}"
+              mkdir -p "$dest"
+              for f in "$d"/convergence.* "$d"/log.* "$d"/meta.json "$d"/system/fvSolution; do
+                if [[ -f $f ]]; then cp "$f" "$dest/"; fi
+              done
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ strategy.job-index }}-${{ matrix.mesh }}
+          path: report/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: water-${{ strategy.job-index }}-${{ matrix.mesh }}
+          path: pipe/
+          retention-days: 3
+          if-no-files-found: ignore
+  compare:
+    needs: [verify,solve]
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: result-*
+          merge-multiple: true
+          path: /tmp/study
+      - name: Compare grids and audit convergence
+        run: python3 tools/compare_grids.py /tmp/study
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: convergence-and-mesh-summary
+          path: |
+            /tmp/study/*.csv
+            /tmp/study/summary.md
+          retention-days: 30
+      - name: Save study data separately from the website
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --orphan data-$GITHUB_RUN_ID
+          cp -R /tmp/study/. .
+          git add -f --sparse .
+          git commit -m "Archive monitored flow, TCCA and mesh comparisons from $GITHUB_RUN_ID"
+          git push origin HEAD:refs/heads/data-$GITHUB_RUN_ID
+          test "$(find base/pipe -name response.json | wc -l)" = 32
+          test "$(find fine/pipe tail/pipe -name response.json | wc -l)" = 12
