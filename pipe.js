@@ -51,10 +51,10 @@ async function pipePage(params,gen){
   $('content').innerHTML='<div class="pl-grid"><aside class="panel pl-side">'+
     menu('Project','project',ids.map(i=>[i,project(i).name]))+
     '<div class="twocol">'+menu('Pump flow','pump',pumps.map(q=>[q,q+' m³/h']))+menu('Tablets','count',counts.map(n=>[n,n]))+'</div>'+
-    '<fieldset><legend>Valve Close %</legend>'+valve('Dosing control','control')+valve('Isolation','isolation')+
+    '<fieldset><legend>Valve Close %</legend>'+valve('Inlet dosing','control')+valve('Outlet isolation','isolation')+
     '<div class="line pl-open"><span>Open</span><span>Shut</span></div><button id="b-reset">Reset valves</button></fieldset>'+
     menu('Dissolution model','law',Object.entries(laws))+
-    menu('TCCA at 25 °C · g / 100 g water','sol',[[1,'1.0 · default'],[1.2,'1.2 · ACL 90 PLUS']])+
+    menu('TCCA at 25 °C · g / 100 g water','sol',[[1,'1.0 · default'],[1.2,'1.2 · sensitivity case']])+
     '<label id="b-exp-wrap">Flow exponent<input type="number" min=".05" max="2" step="any" required id="b-exponent" value="'+s.exponent+'"></label>'+
     '<label id="b-rate-wrap">Reference mg/min as Cl₂<input type="number" required min="0" max="10000" step="any" id="b-rate" value="'+s.rate+'"></label>'+
     '<p id="b-source"></p></aside>'+
@@ -106,9 +106,9 @@ async function pipePage(params,gen){
       return '<tr class="'+(x===c&&exact?'current':'')+'"><td><button data-c="'+x.control+'" data-i="'+x.isolation+'">'+x.control+'% / '+x.isolation+'% ↗</button></td>'+[r.q,100*r.q/total,r.branchCl,r.mixed].map(v=>'<td>'+fmt(v,5)+'</td>').join('')+'<td>'+fmt(r.cv*100,4)+'%</td></tr>'
     }).join('')
     const res=Math.max(...Object.values(c.residuals))
-    el('check').innerHTML='<p><b>'+((res>1e-4||c.drift>.01)?'Review convergence':'Screening result')+'</b> · '+c.cells.toLocaleString()+' cells · '+fmt(c.dp,4)+' Pa inlet relative to outlet · '+fmt(100*Math.abs(c.qo/c.qi-1))+'% water imbalance · '+fmt(r.recovery*100,6)+'% chlorine recovered. Pressure change over the final 80 iterations '+fmt(c.drift*100,3)+'%. Largest initial residual in the final iteration '+res.toExponential(2)+'.</p>'+
+    el('check').innerHTML='<p><b>'+((res>1e-4||c.drift>.01)?'Review convergence':'Screening result')+'</b> · '+c.cells.toLocaleString()+' cells · '+fmt(c.dp,4)+' Pa inlet relative to outlet · '+fmt(100*Math.abs(c.qo/c.qi-1))+'% water imbalance · '+fmt(r.recovery*100,6)+'% chlorine recovered. Pressure change over the final '+(c.iteration===256?8:80)+' iterations '+fmt(c.drift*100,3)+'%. Largest initial residual in the final iteration '+res.toExponential(2)+'.</p>'+
     '<p>15 m of 4-inch pipe follow the return tee. Variation uses (max − min) / flow-weighted mean over the full water cross-section, including near-wall cells. CV is reported separately. The reference field uses the two adjacent saturation solutions for intermediate settings. Calibration and a finer mesh are needed.</p>'+
-    '<p><a href="https://pubchem.ncbi.nlm.nih.gov/compound/6909">TCCA solubility ↗</a> · <a href="https://www.oxy.com/link/0f6311f5dafe47e98795b0c1c6f4c917.aspx">ACL 90 PLUS · Table 1 ↗</a></p>'+
+    '<p><a href="https://pubchem.ncbi.nlm.nih.gov/compound/6909">TCCA solubility ↗</a> · <a href="https://www.oxy.com/link/0f6311f5dafe47e98795b0c1c6f4c917.aspx">ACL 90 PLUS · Table 1 ↗</a> · <a href="https://www.oxy.com/siteassets/documents/chemicals/products/other-essentials/acl_90.pdf">Typical 0.98 g/100 g for granular grades ↗</a></p>'+
     '<p>Only 50% / 0% is solved for every stack. Three tablets also have 0% / 0%, 75% / 0% and 50% / 50%. Other settings estimate the split from those runs using additive restriction losses. Estimates beyond 75% dosing or 50% isolation closure are extrapolations. Pressure excludes static elevation.</p>'+
     '<p><a href="cad/line-'+c.project+'.zip">Loop STEP · 50% / 0% ↓</a> &nbsp; <a href="pipe/'+c.id+'/paraview.zip">ParaView cutaway ↓</a> &nbsp; <a href="'+repo+'/tree/data-'+c.run+'/pipe/'+c.id+'">Hydraulic archive ↗</a> &nbsp; <a href="'+repo+'/actions/runs/'+c.run+'">Solver run ↗</a></p>'
     map.draw(c,s.field,r)
