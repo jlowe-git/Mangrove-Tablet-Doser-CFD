@@ -15,7 +15,7 @@ function sourceControls(){
   ],view.source)+'</select></label>'+
   (view.source==='custom'||power?'<label>Reference mg/min<input required id="customrate" type="number" min="0" max="10000" step="any" value="'+view.rate+'"></label>':'')+
   (power?'<label>Flow exponent<input required id="powerExp" type="number" min=".05" max="2" step="any" value="'+view.exponent+'"></label>':'')+
-  '<label>TCCA at 25 °C · g / 100 g water<select id="sol25">'+options([[1,'1.0 · default'],[1.2,'1.2 · ACL 90 PLUS']],view.sol)+'</select></label>'+
+  '<label>TCCA at 25 °C · g / 100 g water<select id="sol25">'+options([[1,'1.0 · default'],[1.2,'1.2 · sensitivity case']],view.sol)+'</select></label>'+
   '<label>Color range<select id="span">'+options([['outlet','0 – 2× outlet'],['all','Full range']],view.span)+'</select></label>'+
   '<p>'+(power?'Reference at 1 L/min per 217.96 cm². The exponent is illustrative. ':view.source==='auto'?'Martin uses Table 1 as a target. Other projects use 75 mg/min per 217.96 cm². ':'')+'Saturation slows dissolution at each exposed face. The model caps available chlorine at '+(view.sol*9000).toLocaleString()+' mg/L as Cl₂.</p></div>'
 }
