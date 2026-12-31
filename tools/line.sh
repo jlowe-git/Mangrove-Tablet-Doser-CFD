@@ -12,8 +12,17 @@ tail -35 log.mesh
 grep -q 'Mesh OK' log.mesh
 grep -Eq 'Number of regions: +1\b' log.mesh
 foamRun >log.solve 2>&1 || { tail -60 log.solve; exit 1; }
+# A capped GAMG iteration can leave a measurable flux defect in long pipes.
+# Continue the same mesh if the archive checks fail. Converge pressure more
+# tightly for the final SIMPLE steps. Keep the original acceptance thresholds.
+if ! python3 ../../tools/export.py; then
+  sed -i 's/startFrom startTime;/startFrom latestTime;/;s/endTime 240;/endTime 256;/;s/writeInterval 80;/writeInterval 8;/' system/controlDict
+  sed -i 's/maxIter 8;/maxIter 300;/;s/relTol 0.05;/relTol 0.001;/;s/tolerance 1e-8;/tolerance 1e-10;/' system/fvSolution
+  foamRun >>log.solve 2>&1 || { tail -60 log.solve; exit 1; }
+  test -f 256/phi
+  python3 ../../tools/export.py
+fi
 tail -20 log.solve
-python3 ../../tools/export.py
 cd ../..
 if [[ "${WATER_ONLY:-0}" != 1 ]]; then python3 tools/tcca.py "out/$id" "out/$id"; fi
 mkdir -p pipe
